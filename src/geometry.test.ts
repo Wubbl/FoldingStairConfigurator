@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  area, clipX, dedupe, defaultInputs, geom, makeBlocks, optimiseRisers, platesFor, readParams, rect, sArea, type Inputs, type StairType,
+  area, clipX, dedupe, defaultInputs, spanAt, geom, makeBlocks, optimiseRisers, platesFor, readParams, rect, sArea, type Inputs, type StairType,
 } from './geometry';
 import { buildStair } from './viewer3d';
 
@@ -34,7 +34,8 @@ describe('parameters', () => {
     expect(p.a).toBeCloseTo(3200 / 13);
   });
   it('cut-out types use the sheet thickness for treads', () => {
-    for (const t of ['saw', 'axle'] as const) { const p = readParams(defaultInputs(), t); expect(p.d).toBe(p.t); expect(p.endB).toBe('riser'); }
+    for (const t of ['saw', 'axle'] as const) { const p = readParams({ ...defaultInputs(), endB: 'square' }, t); expect(p.d).toBe(p.t); expect(p.endB).toBe('plumb'); }
+    expect(readParams({ ...defaultInputs(), endB: 'point', hB: '80' }, 'straight')).toMatchObject({ endB: 'slope', hB: 0 });
   });
   it('optimiseRisers lands near 2r + g = 630', () => {
     const { n } = optimiseRisers(2700, 'room', 3200), s = 2700 / n, a = 3200 / (n - 1);
@@ -150,4 +151,45 @@ describe('block joint rules', () => {
     const g = make('saw', { build: 'mod', joint: 'dove', B: '220', n: '10' });
     expect([...g.tabs, ...g.fTabs].some(t => !t.ok && t.hit === 'edge')).toBe(true);
   });
+});
+
+describe('stringer ends', () => {
+  const near = (P: [number, number][], x: number, z: number) => P.some(q => Math.abs(q[0] - x) < .5 && Math.abs(q[1] - z) < .5);
+  it.each(TYPES)('%s: only the outer stringer rests on the upper floor', type => {
+    for (const cutT of ['heel', 'plumb', 'square']) {
+      const g = make(type, { endT: 'rest', cutT });
+      expect(Math.max(...g.strPoly.map(q => q[0]))).toBeLessThanOrEqual(g.L + 1e-6);
+      expect(Math.max(...g.strPoly.map(q => q[1]))).toBeLessThanOrEqual(g.p.H + 1e-6);
+      expect(Math.max(...g.fPoly.map(q => q[0]))).toBeGreaterThanOrEqual(g.xE - 1e-6);
+    }
+  });
+  it.each(TYPES)('%s: angled top cut ends in a plumb face of the given height', type => {
+    const g = make(type, { endT: 'rest', cutT: 'heel', hE: '80' }), P = g.fPoly;
+    expect(near(P, g.xE, g.p.H + 80)).toBe(true);
+    expect(near(P, g.xE, g.p.H)).toBe(true);
+    expect(Math.max(...P.map(q => q[0]))).toBeCloseTo(g.xE, 6); // bearing length exactly oT, nothing beyond
+  });
+  it.each(TYPES)('%s: slope down to the floor ends in a plumb face of the given height', type => {
+    for (const P of [make(type, { endB: 'slope', hB: '60' }).fPoly, ...(type === 'straight' ? [] : [make(type, { endB: 'slope', hB: '60' }).strPoly])]) {
+      const x0 = Math.min(...P.map(q => q[0])), front = P.filter(q => Math.abs(q[0] - x0) < .5).map(q => q[1]).sort((u, v) => u - v);
+      expect(front[0]).toBeCloseTo(0, 6);
+      expect(front.at(-1)).toBeCloseTo(60, 6);
+    }
+  });
+  it('axle lugs have no slit at the tread gap and blocks split on the riser line', () => {
+    const g = make('axle', { build: 'mod' });
+    for (const tr of g.treads.slice(0, -1)) {
+      const xg = tr.i * g.a - g.p.f / 2;
+      expect(spanAt(g.strPoly, xg)[1]).toBeCloseTo(tr.ztop - g.p.d + 2 * g.E, 6); // wall: back lug top
+      expect(spanAt(g.fPoly, xg)[0]).toBeCloseTo(tr.ztop - 2 * g.E, 6); // outer: back lug bottom
+    }
+    for (const x of g.splits) expect(x / g.a).toBeCloseTo(Math.round(x / g.a), 9);
+  });
+});
+
+it('modular splits stay inside both stringers when the outer one rests on the upper floor', () => {
+  for (const type of TYPES) for (const kb of ['1', '2']) {
+    const g = make(type, { build: 'mod', endT: 'rest', kb, joint: 'butt' });
+    for (const x of g.splits) for (const P of [g.strPoly, g.fPoly]) expect(Math.max(...P.map(q => q[0])) - x).toBeGreaterThan(150);
+  }
 });

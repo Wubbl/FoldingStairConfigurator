@@ -24,7 +24,13 @@ to it. At 90° the treads stand vertical and the stair takes up only a few centi
 
 Options for every type: one-piece or modular stringers (blocks with puzzle, dovetail, tenon or butt + splice joints, sized
 to fit a 2500 × 1250 sheet or a small CNC bed), wall on the left or right, handrail on the outer stringer, on the
-wall or none, bottom/top stringer ends, and optional gas springs with spring force and stroke.
+wall or none, and optional gas springs with spring force and stroke.
+
+Stringer ends: at the bottom either a plumb cut with a floor cut, or the stringer's slope running on down to the floor
+with a plumb end face of a given height that carries the load (straight stringers can also be cut square). At the
+top the wall stringer always ends at the slab edge, since it is anchored to the wall. The outer stringer either ends
+there too or rests on the upper floor, cut plumb, square to the stringer, or angled down to a plumb end face of a
+given height. Axle lugs run through to the next riser, so there are no thin slits to cut.
 
 ## What you get
 

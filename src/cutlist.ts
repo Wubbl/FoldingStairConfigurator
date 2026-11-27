@@ -104,11 +104,11 @@ export function renderCuts(g: Geom) {
     }
     const edges: string[] = [];
     if (!g.saw && !g.mod) {
-      const wp = poly;
+      const wp = poly, xEnd = free ? g.xE : g.L; // only the outer stringer may rest on the upper floor
       for (let i = 0; i < wp.length; i++) {
         const j = (i + 1) % wp.length, a = wp[i], b = wp[j], len = Math.hypot(pts[j][0] - pts[i][0], pts[j][1] - pts[i][1]); let name: string | null = null;
-        if (Math.abs(a[1] - b[1]) < .01) name = a[1] < 1 ? L(`Bodenschnitt waagrecht, ∠ ${A}°`, `floor cut, level, ∠ ${A}°`) : Math.abs(a[1] - p.H) < 1 && g.xE > g.L + 1 && Math.min(a[0], b[0]) >= g.L - 1 ? L(`Auflager auf der Decke, waagrecht, ∠ ${A}°`, `bearing on the upper floor, level, ∠ ${A}°`) : L(`Kopfschnitt waagrecht, ∠ ${A}°`, `head cut, level, ∠ ${A}°`);
-        else if (Math.abs(a[0] - b[0]) < .01) name = a[0] < 0 ? L(`Stirnschnitt lotrecht, ∠ ${A90}°`, `front cut, plumb, ∠ ${A90}°`) : Math.abs(a[0] - g.L) < 1 && g.xE > g.L + 1 ? L(`Anschlag Deckenkante, lotrecht, ∠ ${A90}°`, `slab edge stop, plumb, ∠ ${A90}°`) : a[0] > g.L - 1 && g.xE <= g.L + 1 ? L(`Deckenanschluss lotrecht, ∠ ${A90}°`, `slab joint, plumb, ∠ ${A90}°`) : L(`Endschnitt lotrecht, ∠ ${A90}°`, `end cut, plumb, ∠ ${A90}°`);
+        if (Math.abs(a[1] - b[1]) < .01) name = a[1] < 1 ? L(`Bodenschnitt waagrecht, ∠ ${A}°`, `floor cut, level, ∠ ${A}°`) : Math.abs(a[1] - p.H) < 1 && xEnd > g.L + 1 && Math.min(a[0], b[0]) >= g.L - 1 ? L(`Auflager auf der Decke, waagrecht, ∠ ${A}°`, `bearing on the upper floor, level, ∠ ${A}°`) : L(`Kopfschnitt waagrecht, ∠ ${A}°`, `head cut, level, ∠ ${A}°`);
+        else if (Math.abs(a[0] - b[0]) < .01) name = a[0] < 0 ? L(`Stirnschnitt lotrecht, ∠ ${A90}°`, `front cut, plumb, ∠ ${A90}°`) : Math.abs(a[0] - g.L) < 1 && xEnd > g.L + 1 ? L(`Anschlag Deckenkante, lotrecht, ∠ ${A90}°`, `slab edge stop, plumb, ∠ ${A90}°`) : a[0] > g.L - 1 && xEnd <= g.L + 1 ? L(`Deckenanschluss lotrecht, ∠ ${A90}°`, `slab joint, plumb, ∠ ${A90}°`) : L(`Endschnitt lotrecht, ∠ ${A90}°`, `end cut, plumb, ∠ ${A90}°`);
         else { const ang = Math.abs(Math.atan2(pts[j][1] - pts[i][1], pts[j][0] - pts[i][0]) * 180 / Math.PI); if (Math.abs(ang - 90) < .6) name = L('rechtwinkelig zur Wange', 'square to the stringer'); }
         if (name) edges.push(`<li><b>${LBL(i)}–${LBL(j)}</b> ${name}, ${mm(len)} mm</li>`);
       }
@@ -119,7 +119,7 @@ export function renderCuts(g: Geom) {
     let li = '';
     if (g.ax) {
       li += `<li>${free ? L(`Knaggen hängen vorne und hinten je Stufe ${2 * E} mm unter den Ausschnitt. Achsbohrung Ø ${mm(p.dA + .5)} längs durch beide Knaggen (gestrichelt), Mitte ${E} mm unter dem Ausschnitt und ${E} mm hinter der Innenseite.`, `Lugs hang ${2 * E} mm below the notch at the front and back of each step. Axle hole Ø ${mm(p.dA + .5)} lengthwise through both lugs (dashed), centre ${E} mm below the notch and ${E} mm in from the inner face.`)
-        : L(`Knaggen ragen vorne und hinten je Stufe ${2 * E} mm über den Ausschnitt. Achsbohrung Ø ${mm(p.dA + .5)} längs durch beide Knaggen (gestrichelt), Mitte ${E} mm über dem Ausschnitt und ${E} mm vor der Innenseite.`, `Lugs rise ${2 * E} mm above the notch at the front and back of each step. Axle hole Ø ${mm(p.dA + .5)} lengthwise through both lugs (dashed), centre ${E} mm above the notch and ${E} mm in from the inner face.`)} ${L(`Knaggen je ${g.lug} mm lang.`, `Lugs ${g.lug} mm long each.`)}</li>`;
+        : L(`Knaggen ragen vorne und hinten je Stufe ${2 * E} mm über den Ausschnitt. Achsbohrung Ø ${mm(p.dA + .5)} längs durch beide Knaggen (gestrichelt), Mitte ${E} mm über dem Ausschnitt und ${E} mm vor der Innenseite.`, `Lugs rise ${2 * E} mm above the notch at the front and back of each step. Axle hole Ø ${mm(p.dA + .5)} lengthwise through both lugs (dashed), centre ${E} mm above the notch and ${E} mm in from the inner face.`)} ${L(`Vordere Knagge ${g.lug} mm lang, die hintere reicht bis zur nächsten Stufe (${mm(g.lug + p.f)} mm).`, `Front lug ${g.lug} mm long, the back lug runs through to the next step (${mm(g.lug + p.f)} mm).`)}</li>`;
       li += `<li>${L('Zahlen über der Wange: U der vorderen Knaggenkante je Stufe.', 'Numbers above the stringer: U of the front lug edge per step.')}</li>`;
     } else {
       const h1 = HP[0], h2 = HP[1];
@@ -132,7 +132,9 @@ export function renderCuts(g: Geom) {
     if (free && p.rail === 'free') li += `<li>${L(`${k} Pfosten außen (strichliert), je 2 Bohrungen Ø 11 für M10, Pfostenteilung waagrecht ${mm(g.postSpacing)} mm.`, `${k} posts outside (dashed), 2 holes Ø 11 each for M10, horizontal post spacing ${mm(g.postSpacing)} mm.`)}</li>`;
     if (free && !g.saw) li += `<li>${L('Spiegelbildlich zu Pos. 1 anreißen: Bänder auf der zur Wand gewandten Seite.', 'Mark out as a mirror image of item 1: hinges on the side facing the wall.')}</li>`;
     if (free && g.saw) li += `<li>${L(`Die Freiwange liegt über den Stufen und steht unten mit einem ${mm(Math.max(20, p.oB))} mm langen Fuß am Boden.`, `The outer stringer sits above the treads and stands on the floor with a ${mm(Math.max(20, p.oB))} mm foot at the bottom.`)}</li>`;
-    if (!free) li += `<li>${L(`Mit ${anchors} Schwerlastankern an der Wand befestigen, Wange bleibt beim Klappen fest.`, `Fix to the wall with ${anchors} heavy-duty anchors; the stringer stays put when folding.`)}${p.endT === 'rest' ? L(` Auflager auf der Decke ${mm(p.oT)} mm, dort zusätzlich verschrauben.`, ` Bearing on the upper floor ${mm(p.oT)} mm, screw it down there as well.`) : ''}</li>`;
+    if (!free) li += `<li>${L(`Mit ${anchors} Schwerlastankern an der Wand befestigen, Wange bleibt beim Klappen fest.`, `Fix to the wall with ${anchors} heavy-duty anchors; the stringer stays put when folding.`)}${p.endT === 'rest' ? L(' Oben endet sie an der Deckenkante.', ' At the top it ends at the slab edge.') : ''}</li>`;
+    if (free && p.endT === 'rest') li += `<li>${L(`Liegt oben ${mm(p.oT)} mm auf der Decke auf${p.cutT === 'heel' ? `, lotrechtes Ende ${mm(p.hE)} mm hoch` : ''}. Nicht verschrauben: die Freiwange hebt sich beim Klappen ab.`, `Bears ${mm(p.oT)} mm on the upper floor at the top${p.cutT === 'heel' ? `, plumb end ${mm(p.hE)} mm high` : ''}. Do not screw it down: the outer stringer lifts off when folding.`)}</li>`;
+    if (p.endB === 'slope') li += `<li>${L(`Unten läuft die Wange in ihrer Neigung bis zum Boden, lotrechte Stirnseite ${mm(p.hB)} mm hoch.`, `At the bottom the stringer runs on at its pitch down to the floor, with a plumb end face ${mm(p.hB)} mm high.`)}</li>`;
     c.notes.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:8px 28px">${vtab}<ul style="flex:1 1 320px">${edges.join('')}${splitLi}${gasLi}${li}</ul></div>`;
   });
 
@@ -194,7 +196,7 @@ export function renderCuts(g: Geom) {
     K.dim([tt - E, dd], [tt, dd], fs * 1.1, mm(E)); K.dim([tt + 120, 0], [tt + 120, 2 * E], -fs * 1.1, mm(2 * E)); K.dim([0, -80], [tt, -80], -fs * 1.0, mm(tt));
     K.text([tt / 2, -80 - fs * 3.3], L('Wandwange', 'wall stringer'), { k: .7, cls: 'muted' }); K.text([tt + 80, dd * .7], L('Stufe', 'tread'), { k: .7, cls: 'muted' });
     K.poly(rect(ox, ox + D, 0, dd), 'piece');
-    K.poly(rect(ox, ox + g.lug, -30, 2 * E), 'stringer'); K.poly(rect(ox + D - g.lug, ox + D, -30, 2 * E), 'stringer');
+    K.poly(rect(ox, ox + g.lug, -30, 2 * E), 'stringer'); K.poly(rect(ox + D - g.lug, ox + D + p.f, -30, 2 * E), 'stringer');
     K.poly(rect(ox + g.lug + 3, ox + D - g.lug - 3, 0, 2 * E), 'leaf'); K.line([ox - 3, E], [ox + D + 3, E], 'axle');
     K.dim([ox, dd], [ox + g.lug, dd], fs * 1.1, mm(g.lug)); K.dim([ox + g.lug + 3, dd], [ox + D - g.lug - 3, dd], fs * 1.1, mm(g.D - 2 * g.lug - 6)); K.dim([ox, -30], [ox + D, -30], -fs * 1.4, mm(D));
     K.text([ox + D / 2, dd * .72], L('Ansicht von der Wand', 'seen from the wall'), { k: .7, cls: 'muted' });

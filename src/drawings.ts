@@ -95,7 +95,7 @@ export function renderSide(g: Geom) {
   K.arc([-g.a, 0], g.a * 1.25, 0, g.al / D2R, `${d1(g.al / D2R)}°`);
   if (g.railPoly) { const xc = p.rail === 'free' ? g.posts[0] + p.pw / 2 : g.brackets[0]; K.dim([xc, g.znose(xc)], [xc, g.zrt(xc)], fs * 1.5, mm(p.Hh)); }
   if (p.endT === 'rest') { K.dim([g.L, p.H], [g.xE, p.H], -fs * 1.1, mm(p.oT)); const zm = Math.max(g.zMaxStr, g.zMaxF); if (zm > p.H + 5) K.dim([g.xMax, p.H], [g.xMax, zm], -fs * 1.2, mm(zm - p.H)); }
-  if (!g.saw && p.endB !== 'point' && p.oB > 0) K.dim([g.xMin, g.topLine(g.xMin)], [0, g.topLine(g.xMin)], fs * 1.2, mm(p.oB));
+  if (!g.saw && p.endB !== 'slope' && p.oB > 0) K.dim([g.xMin, g.topLine(g.xMin)], [0, g.topLine(g.xMin)], fs * 1.2, mm(p.oB));
   K.text([minx + fs * 1.6, fs * .9], '±0', { k: .85, cls: 'muted', anchor: 'start' });
   K.text([maxx - fs * .6, p.H + fs * .9], `+${mm(p.H)}`, { k: .85, cls: 'muted', anchor: 'end' });
 }

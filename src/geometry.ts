@@ -14,12 +14,12 @@ export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a
 export const NUM = {
   H: [2700, 1500, 5000], W: [800, 500, 1500], Lr: [3200, 800, 9000], n: [14, 3, 30], a: [245, 150, 400], f: [5, 0, 30],
   d: [40, 20, 80], t: [45, 25, 100], B: [300, 150, 600], ev: [40, 0, 150], kb: [2, 1, 8], oB: [30, 0, 300], oT: [300, 50, 1500],
-  hT: [300, 0, 1500], be: [15, 0, 80], bl: [30, 10, 60], dA: [16, 8, 30], nf: [2, 1, 4], rho: [470, 300, 1000],
+  hT: [300, 0, 1500], hB: [50, 0, 300], hE: [60, 0, 400], be: [15, 0, 80], bl: [30, 10, 60], dA: [16, 8, 30], nf: [2, 1, 4], rho: [470, 300, 1000],
   Hh: [900, 700, 1200], hh: [50, 30, 100], hw: [50, 30, 100], pw: [60, 40, 140], pp: [60, 40, 140], ps: [1300, 500, 2500],
   gapW: [60, 30, 150], bs: [1000, 400, 1500], slab: [250, 0, 500],
 } satisfies Record<string, [number, number, number]>;
 export const SELD = {
-  build: 'one', joint: 'puzzle', wall: 'rechts', mode: 'room', endB: 'plumb', endT: 'edge', cutT: 'plumb', lift: 'none', rail: 'free',
+  build: 'one', joint: 'puzzle', wall: 'rechts', mode: 'room', endB: 'plumb', endT: 'edge', cutT: 'heel', lift: 'none', rail: 'free',
 };
 export type NumKey = keyof typeof NUM;
 export type SelKey = keyof typeof SELD;
@@ -46,7 +46,8 @@ export function readParams(V: Inputs, type: StairType): Params {
   if (p.mode === 'room') p.a = clamp(p.Lr / (p.n - 1), 100, 500);
   p.f = Math.min(p.f, p.a - 50); p.be = Math.min(p.be, (p.a - p.f) / 3);
   p.mirror = p.wall === 'links';
-  if (p.type !== 'straight') { p.endB = 'riser'; p.d = p.t; } // from one sheet: tread as thick as the stringer
+  if (p.endB === 'point') { p.endB = 'slope'; p.hB = 0; } // older saved value: pointed = slope with no end face
+  if (p.type !== 'straight') { p.d = p.t; if (p.endB === 'square') p.endB = 'plumb'; } // from one sheet: tread as thick as the stringer
   return p;
 }
 
@@ -137,9 +138,10 @@ function tabShape(x: number, zc: number, h: number, style: string, dir: number) 
   return { pts, rh, w2, ln };
 }
 /** Why a tab does not fit: '' if it does, 'edge' if too little timber is left around it, else the keep-out it hits. */
-export function tabProblem(P: Poly, pts: Poly, keep: Keep[]): string {
+export function tabProblem(P: Poly, pts: Poly, keep: Keep[], face: Pt = [-Infinity, Infinity]): string {
   const xs = pts.map(q => q[0]), zs = pts.map(q => q[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), m = clamp((z1 - z0) * .25, 10, 20);
+  if (z0 - m < face[0] || z1 + m > face[1]) return 'edge';
   for (let k = 0; k <= 8; k++) { const [lo, hi] = spanAt(P, x0 + (x1 - x0) * k / 8); if (z0 - m < lo || z1 + m > hi) return 'edge'; }
   for (const r of keep) if (x0 < r.x1 && x1 > r.x0 && z0 < r.z1 && z1 > r.z0) return r.what;
   return '';
@@ -147,12 +149,16 @@ export function tabProblem(P: Poly, pts: Poly, keep: Keep[]): string {
 /** Joint at the plumb split line x. Starts centred, pointing to +x; moves up/down in 2 mm steps and
     flips direction until the tab keeps timber around it and clears every keep-out area. */
 export function tabAt(P: Poly, x: number, style: string, keep: Keep[] = []): Tab {
-  const [lo, hi] = spanAt(P, x), h = hi - lo, zc0 = (lo + hi) / 2;
+  let [lo, hi] = spanAt(P, x);
+  if (P.some(q => Math.abs(q[0] - x) < .6)) { // split on a vertex line (e.g. a riser): use the face both blocks share
+    const l = spanAt(P, x - 1), r = spanAt(P, x + 1); lo = Math.max(l[0], r[0]); hi = Math.min(l[1], r[1]);
+  }
+  const h = hi - lo, zc0 = (lo + hi) / 2;
   const base = { x, h, lo, hi, style, w2: 0, w3: 0, ln: 0, rh: 0, pl: 0, ok: true, hit: '' };
   if (style === 'butt') return { ...base, zc: zc0, pts: [], dir: 1, pl: Math.round(clamp(h * .8, 160, 320) / 10) * 10 };
   let first: Tab | null = null;
   for (let k = 0; k <= h / 4; k++) for (const sg of k ? [1, -1] : [1]) for (const dir of [1, -1]) {
-    const zc = zc0 + sg * k * 2, t: Tab = { ...base, zc, dir, ...tabShape(x, zc, h, style, dir) }, hit = tabProblem(P, t.pts, keep);
+    const zc = zc0 + sg * k * 2, t: Tab = { ...base, zc, dir, ...tabShape(x, zc, h, style, dir) }, hit = tabProblem(P, t.pts, keep, [lo, hi]);
     if (!hit) return t;
     first ??= { ...t, ok: false, hit };
   }
@@ -198,72 +204,93 @@ export function geom(p: Params) {
   const treads: Tread[] = [];
   for (let i = 1; i <= n - 1; i++) treads.push({ i, x0: (i - 1) * a, x1: i * a - p.f, x1o: i * a - p.f, ztop: i * s });
   const E = ax ? Math.round(p.dA / 2 + 10) : 0, lug = Math.round(clamp(D * .22, 30, 90));
-  const inLug = (tr: Tread, x: number) => x < tr.x0 + lug || (x > tr.x1o - lug && x <= tr.x1o);
+  const inLug = (tr: Tread, x: number) => x < tr.x0 + lug || x > tr.x1o - lug; // the back lug runs through to the next riser: no slit
   const xE = p.endT === 'rest' ? L + p.oT : L, zCap = p.endT === 'rest' ? p.H + p.hT : p.H;
   const B0 = (x: number) => Math.max(zbot(x), 0);
+  const xb = (Bv - off0) / ta;
+  /** 'heel' top cut: square to the stringer from the top edge down to a plumb end face hE above the upper floor.
+      Returns the corner on the top edge, or null if the top edge is already lower. */
+  const heel = (zTop: number, zBot: number): Pt | null => {
+    const zE = p.H + p.hE, t = (zTop - zE) * ca;
+    return p.cutT === 'heel' && t > 0 && zE > zBot ? [xE - t * sa, zE + t * ca] : null;
+  };
 
-  /* Wall stringer */
-  const top: Poly = [], bot: Poly = [];
-  let xS: number, zS: number;
-  if (!saw) {
+  /* Straight stringer. The wall stringer always ends at the slab edge (it is anchored to the wall);
+     only the outer stringer may rest on the upper floor. */
+  const straightPoly = (rest: boolean) => {
+    const xEnd = rest ? xE : L, cap = rest ? zCap : p.H, top: Poly = [], bot: Poly = [];
+    let xS: number, zS: number;
     const xF0 = -p.oB;
-    if (p.endB === 'point') { const xF = -off0 / ta; top.push([xF, 0]); xS = xF; zS = 0; }
+    if (p.endB === 'slope') { const xF = Math.min((p.hB - off0) / ta, -20); top.push([xF, topLine(xF)]); xS = xF; zS = 0; }
     else if (p.endB === 'square') { const Q: Pt = [xF0, topLine(xF0)], lf = Q[1] / ca, l = Math.min(lf, p.B); top.push(Q); xS = Q[0] + l * sa; zS = Math.max(0, Q[1] - l * ca); }
     else { top.push([xF0, topLine(xF0)]); xS = xF0; zS = B0(xF0); }
-    top.push([xE, topLine(xE)]);
-  } else {
+    top.push([xEnd, topLine(xEnd)]);
+    bot.push([xS, zS]);
+    if (xb > xS + .5 && xb < Math.min(xEnd, L) - .5) bot.push([xb, 0]);
+    if (xEnd > L + .5) {
+      const zL = B0(L); bot.push([L, zL]); if (zL < p.H - .5) bot.push([L, p.H]);
+      const xc = (p.H + Bv - off0) / ta; let P2: Pt;
+      if (p.cutT === 'square') { const Q = top[top.length - 1], lh = (Q[1] - p.H) / ca, l = Math.max(0, Math.min(lh, p.B)); P2 = [Q[0] + l * sa, Math.max(p.H, Q[1] - l * ca)]; }
+      else {
+        P2 = [xE, Math.max(zbot(xE), p.H)];
+        const Q = heel(topLine(xE), P2[1]); if (Q) top.splice(top.length - 1, 1, Q, [xE, p.H + p.hE]);
+      }
+      if (xc > L + .5 && xc < P2[0] - .5) bot.push([xc, p.H]);
+      bot.push(P2);
+    } else bot.push([L, B0(L)]);
+    return dedupe(clipHalf(top.concat(bot.slice().reverse()), q => cap - q[1], q => [q[0], cap]));
+  };
+
+  /* Wall stringer */
+  let strPoly: Poly;
+  if (!saw) strPoly = straightPoly(false);
+  else {
     // notch top = underside of the tread; with axles, lugs at front and back
+    const top: Poly = [], bot: Poly = [];
+    let xS = 0, zS = B0(0);
+    if (p.endB === 'slope') { const xF = (p.hB - off0) / ta; if (xF < -.5) { top.push([xF, topLine(xF)]); xS = xF; zS = 0; } }
     for (const tr of treads) {
       const i = tr.i, zt = tr.ztop - p.d;
-      if (ax) { const zl = zt + 2 * E; top.push([tr.x0, zl], [tr.x0 + lug, zl], [tr.x0 + lug, zt], [tr.x1o - lug, zt], [tr.x1o - lug, zl], [tr.x1o, zl], [tr.x1o, zt], [i * a, zt]); }
+      if (ax) { const zl = zt + 2 * E; top.push([tr.x0, zl], [tr.x0 + lug, zl], [tr.x0 + lug, zt], [tr.x1o - lug, zt], [tr.x1o - lug, zl], [i * a, zl]); }
       else top.push([tr.x0, zt], [i * a, zt]);
     }
-    if (xE > L + .5) top.push([L, p.H - p.d], [xE, topLine(xE)]);
-    xS = 0; zS = B0(0);
+    bot.push([xS, zS]);
+    if (xb > xS + .5 && xb < L - .5) bot.push([xb, 0]);
+    bot.push([L, B0(L)]);
+    strPoly = dedupe(clipHalf(top.concat(bot.slice().reverse()), q => p.H - q[1], q => [q[0], p.H]));
   }
-  bot.push([xS, zS]);
-  const xb = (Bv - off0) / ta;
-  if (xb > xS + .5 && xb < Math.min(xE, L) - .5) bot.push([xb, 0]);
-  if (xE > L + .5) {
-    const zL = B0(L); bot.push([L, zL]); if (zL < p.H - .5) bot.push([L, p.H]);
-    const xc = (p.H + Bv - off0) / ta; let P2: Pt;
-    if (p.cutT === 'square') { const Q = top[top.length - 1], lh = (Q[1] - p.H) / ca, l = Math.max(0, Math.min(lh, p.B)); P2 = [Q[0] + l * sa, Math.max(p.H, Q[1] - l * ca)]; }
-    else P2 = [xE, Math.max(zbot(xE), p.H)];
-    if (xc > L + .5 && xc < P2[0] - .5) bot.push([xc, p.H]);
-    bot.push(P2);
-  } else bot.push([L, B0(L)]);
-  const strPoly = dedupe(clipHalf(top.concat(bot.slice().reverse()), q => zCap - q[1], q => [q[0], zCap]));
 
-  /* Outer stringer: straight = same as wall stringer; cut-out = sits over the treads, underside follows the tread tops */
+  /* Outer stringer: straight = like the wall stringer; cut-out = sits over the treads, underside follows the tread tops */
   const fTopL = (x: number) => x * ta + Bv;
   let fPoly: Poly;
-  if (!saw) fPoly = strPoly;
+  if (!saw) fPoly = straightPoly(true);
   else {
-    const xF = -Math.max(20, p.oB), und: Poly = [[xF, 0], [0, 0]];
+    const xF = p.endB === 'slope' ? Math.min(-20, (p.hB - Bv) / ta) : -Math.max(20, p.oB), und: Poly = [[xF, 0], [0, 0]];
     for (const tr of treads) {
       const i = tr.i, zu = tr.ztop;
-      if (ax) { const zl = zu - 2 * E; und.push([tr.x0, zl], [tr.x0 + lug, zl], [tr.x0 + lug, zu], [tr.x1o - lug, zu], [tr.x1o - lug, zl], [tr.x1o, zl], [tr.x1o, zu], [i * a, zu]); }
+      if (ax) { const zl = zu - 2 * E; und.push([tr.x0, zl], [tr.x0 + lug, zl], [tr.x0 + lug, zu], [tr.x1o - lug, zu], [tr.x1o - lug, zl], [i * a, zl]); }
       else und.push([tr.x0, zu], [i * a, zu]);
     }
     und.push([L, p.H]);
     let tops: Poly;
     if (xE > L + .5) {
       if (p.cutT === 'square') { const Q: Pt = [xE, fTopL(xE)], l = Math.max(0, (Q[1] - p.H) / ca); und.push([xE + l * sa, p.H]); tops = [Q, [xF, fTopL(xF)]]; }
-      else { und.push([xE, p.H]); tops = [[xE, fTopL(xE)], [xF, fTopL(xF)]]; }
+      else { und.push([xE, p.H]); const Q = heel(fTopL(xE), p.H); tops = Q ? [[xE, p.H + p.hE], Q, [xF, fTopL(xF)]] : [[xE, fTopL(xE)], [xF, fTopL(xF)]]; }
     } else tops = [[L, fTopL(L)], [xF, fTopL(xF)]];
     fPoly = dedupe(clipHalf(und.concat(tops), q => zCap - q[1], q => [q[0], zCap]));
   }
   const xs_ = (P: Poly) => P.map(q => q[0]), zs_ = (P: Poly) => P.map(q => q[1]);
   const xMin = Math.min(...xs_(strPoly), ...xs_(fPoly)), xMax = Math.max(...xs_(strPoly), ...xs_(fPoly));
   const zMaxStr = Math.max(...zs_(strPoly)), zMaxF = Math.max(...zs_(fPoly));
-  const topAt = (x: number) => {
+  const topAtCap = (cap: number) => (x: number) => {
     let z: number;
     if (!saw || x >= L) z = topLine(x); else if (x < 0) z = 0;
     else { const i = Math.floor(x / a) + 1, tr = treads[i - 1]; z = i * s - p.d; if (ax && tr && inLug(tr, x)) z += 2 * E; }
-    return Math.min(z, zCap);
+    return Math.min(z, cap);
   };
+  const topAt = topAtCap(p.H);
   const botAt = (x: number) => x > L ? Math.max(zbot(x), p.H) : B0(x);
-  const fTopAt = saw ? (x: number) => Math.min(fTopL(x), zCap) : topAt;
+  const fTopAt = saw ? (x: number) => Math.min(fTopL(x), zCap) : topAtCap(zCap);
   const fBotAt = saw ? (x: number) => {
     if (x < 0) return 0; if (x >= L) return p.H;
     const i = Math.floor(x / a) + 1, tr = treads[i - 1]; let z = i * s; if (ax && tr && inLug(tr, x)) z -= 2 * E; return z;
@@ -312,17 +339,18 @@ export function geom(p: Params) {
   }
   if (p.rail !== 'off') railPoly = [[xr0, zpt(xr0)], [xr0, zrt(xr0)], [xr1, zrt(xr1)], [xr1, zpt(xr1)]];
 
-  /* Split into blocks, both stringers at the same places: in the tread gaps, every kb steps,
+  /* Split into blocks, both stringers at the same places: in the tread gaps (axles: at the riser), every kb steps,
      but never through a spring bay or a handrail post (then one tread later or earlier, or none) */
   const splits: number[] = [];
   if (mod) {
-    const k = Math.max(1, p.kb), xAt = (i: number) => i * a - p.f / 2;
+    const k = Math.max(1, p.kb), xAt = (i: number) => ax ? i * a : i * a - p.f / 2; // axle stairs: on the riser line, between two lugs
     const blocked = (i: number) => slots.includes(i) || (p.rail === 'free' && posts.some(x => xAt(i) > x - 20 && xAt(i) < x + p.pw + 20));
     let last = 0;
     for (let i = k; i <= n - 1; i += k) {
       const j = [i, i + 1, i - 1].find(j => j > last && j <= n - 1 && !blocked(j));
       if (j === undefined) continue;
-      const xs = xAt(j); if (xs > xMin + 150 && xs < xMax - 150) { splits.push(xs); last = j; }
+      const xs = xAt(j), inside = (P: Poly) => xs > Math.min(...xs_(P)) + 150 && xs < Math.max(...xs_(P)) - 150; // in both stringers
+      if (inside(strPoly) && inside(fPoly)) { splits.push(xs); last = j; }
     }
     if (splits.length && xMax - splits[splits.length - 1] < k * a * .45) splits.pop();
   }
@@ -330,7 +358,7 @@ export function geom(p: Params) {
   const keepOut = (free: boolean) => {
     const K: Keep[] = [], c = 10, add = (x0: number, x1: number, z0: number, z1: number, what: string) => K.push({ x0: x0 - c, x1: x1 + c, z0: z0 - c, z1: z1 + c, what });
     for (const tr of treads) {
-      if (ax) { const z0 = free ? tr.ztop - 2 * E : tr.ztop - p.d; add(tr.x0, tr.x0 + lug, z0, z0 + 2 * E, 'axle'); add(tr.x1o - lug, tr.x1o, z0, z0 + 2 * E, 'axle'); }
+      if (ax) { const z0 = free ? tr.ztop - 2 * E : tr.ztop - p.d; add(tr.x0, tr.x0 + lug, z0, z0 + 2 * E, 'axle'); add(tr.x1o - lug, tr.x0 + a, z0, z0 + 2 * E, 'axle'); }
       else { const z = hingeZ(tr, free); add(tr.x0 + p.be, tr.x1 - p.be, free ? z : z - p.bl, free ? z + p.bl : z, 'hinge'); }
     }
     slots.forEach(i => { const sp = springAt(i), z = free ? sp.zm : sp.za; add(sp.xs - 20, sp.xs + 20, z - 20, z + 20, 'spring'); });

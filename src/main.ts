@@ -20,20 +20,21 @@ try {
     }
   }
 } catch { /* private mode etc. */ }
+if (V.endB === 'point') { V.endB = 'slope'; V.hB = '0'; } // renamed option
 function save() { try { localStorage.setItem(KEY, JSON.stringify({ lang: S.lang, type: S.type, V })); } catch { /* ignore */ } }
 
 const isSaw = () => S.type !== 'straight';
 type Show = (p: Params) => boolean;
-interface Field { k?: string; lab?: Txt; sm?: Txt; u?: Txt; st?: number; sel?: [string, [string, string]][]; show?: Show; dis?: Show; btn?: string; note?: [string, string] }
+interface Field { k?: string; lab?: Txt; sm?: Txt; u?: Txt; st?: number; sel?: [string, [string, string], (() => boolean)?][]; show?: Show; dis?: Show; btn?: string; note?: [string, string] }
 // Choices on top (all types), values on the left
 const BAR: Field[] = [
   { k: 'build', lab: ['Wangen', 'Stringers'], sel: [['one', ['aus einem Stück', 'one piece']], ['mod', ['modular aus Blöcken', 'modular blocks']]] },
   { k: 'joint', lab: ['Blockverbindung', 'Block joint'], sel: [['puzzle', ['Puzzle, rund (Fräse)', 'Puzzle, round (CNC)']], ['dove', ['Schwalbenschwanz', 'Dovetail']], ['tenon', ['Rechteckzapfen', 'Square tenon']], ['butt', ['Gerader Stoß + Lasche', 'Butt joint + splice plate']]], show: p => p.build === 'mod' },
   { k: 'wall', lab: ['Wand in Gehrichtung', 'Wall when walking up'], sel: [['rechts', ['rechts', 'right']], ['links', ['links', 'left']]] },
   { k: 'rail', lab: ['Handlauf', 'Handrail'], sel: [['off', ['ohne', 'none']], ['free', ['Freiwange, klappt mit', 'outer stringer, folds']], ['wall', ['Wand, fest', 'wall, fixed']]] },
-  { k: 'endB', lab: ['Wangenende unten', 'Stringer end, bottom'], sel: [['plumb', ['lotrecht + Bodenschnitt', 'plumb + floor cut']], ['square', ['rechtwinkelig zur Wange', 'square to stringer']], ['point', ['spitz, nur Bodenschnitt', 'pointed, floor cut only']]], show: p => p.type === 'straight' },
-  { k: 'endT', lab: ['Wangenende oben', 'Stringer end, top'], sel: [['edge', ['an der Deckenkante', 'at the slab edge']], ['rest', ['auf die Decke aufgelegt', 'resting on the upper floor']]] },
-  { k: 'cutT', lab: ['Endschnitt oben', 'Top end cut'], sel: [['plumb', ['lotrecht', 'plumb']], ['square', ['rechtwinkelig zur Wange', 'square to stringer']]], show: p => p.endT === 'rest' },
+  { k: 'endB', lab: ['Wangenende unten', 'Stringer end, bottom'], sel: [['plumb', ['lotrecht + Bodenschnitt', 'plumb + floor cut']], ['slope', ['Neigung bis zum Boden', 'slope down to the floor']], ['square', ['rechtwinkelig zur Wange', 'square to stringer'], () => !isSaw()]] },
+  { k: 'endT', lab: ['Freiwange oben', 'Outer stringer, top'], sel: [['edge', ['an der Deckenkante', 'at the slab edge']], ['rest', ['auf die Decke aufgelegt', 'resting on the upper floor']]] },
+  { k: 'cutT', lab: ['Endschnitt oben', 'Top end cut'], sel: [['heel', ['schräg + lotrechtes Ende', 'angled + plumb end']], ['plumb', ['lotrecht', 'plumb']], ['square', ['rechtwinkelig zur Wange', 'square to stringer']]], show: p => p.endT === 'rest' },
   { k: 'lift', lab: ['Hebehilfe', 'Lift assist'], sel: [['none', ['ohne', 'none']], ['gas', ['Gasdruckfedern', 'gas springs']]] },
 ];
 const FORM: { g: [string, string]; show?: Show; f: Field[] }[] = [
@@ -55,9 +56,11 @@ const FORM: { g: [string, string]; show?: Show; f: Field[] }[] = [
     { k: 'B', lab: ['Wangenbreite', 'Stringer width'], sm: () => isSaw() ? ['Rohteil, Zahnspitzen bis Kante', 'blank, tooth tips to edge'] : ['rechtwinkelig zur Längskante', 'square to the long edge'], u: 'mm', st: 5 },
     { k: 'ev', lab: ['Wange über Stufenkante', 'Stringer above nosing'], sm: ['lotrecht gemessen', 'measured plumb'], u: 'mm', st: 5, show: p => p.type === 'straight' },
     { k: 'rho', lab: ['Holzdichte kg/m³', 'Timber density kg/m³'], sm: ['Fichte ≈ 470, Birke-Multiplex ≈ 680', 'spruce ≈ 470, birch ply ≈ 680'], st: 10 }] },
-  { g: ['Wangenenden', 'Stringer ends'], show: p => p.type !== 'straight' || p.endB !== 'point' || p.endT === 'rest', f: [
-    { k: 'oB', lab: () => isSaw() ? ['Fuß Freiwange vor 1. Stufe', 'Outer stringer foot before 1st riser'] : ['Vorstand vor 1. Stufe', 'Projection before 1st nosing'], u: 'mm', st: 5, show: p => p.type !== 'straight' || p.endB !== 'point' },
+  { g: ['Wangenenden', 'Stringer ends'], f: [
+    { k: 'oB', lab: () => isSaw() ? ['Fuß Freiwange vor 1. Stufe', 'Outer stringer foot before 1st riser'] : ['Vorstand vor 1. Stufe', 'Projection before 1st nosing'], u: 'mm', st: 5, show: p => p.endB !== 'slope' },
+    { k: 'hB', lab: ['Stirnseite unten', 'End face, bottom'], sm: ['lotrecht ab Boden, trägt die Last', 'plumb from the floor, takes the load'], u: 'mm', st: 5, show: p => p.endB === 'slope' },
     { k: 'oT', lab: ['Überstand über Deckenkante', 'Extension past slab edge'], sm: ['waagrecht, liegt auf der Decke auf', 'horizontal, bears on the upper floor'], u: 'mm', st: 10, show: p => p.endT === 'rest' },
+    { k: 'hE', lab: ['Stirnseite oben', 'End face, top'], sm: ['lotrecht über FFB oben', 'plumb above the upper floor'], u: 'mm', st: 5, show: p => p.endT === 'rest' && p.cutT === 'heel' },
     { k: 'hT', lab: ['Höhe über FFB oben max.', 'Max. height above upper floor'], sm: ['darüber waagrecht abgeschnitten', 'cut level above this'], u: 'mm', st: 10, show: p => p.endT === 'rest' }] },
   { g: ['Scharniere', 'Hinges'], show: p => p.type !== 'axle', f: [
     { k: 'be', lab: ['Abstand zu Stufenkanten', 'Distance to tread edges'], sm: ['vorne und hinten', 'front and back'], u: 'mm' },
@@ -79,7 +82,7 @@ const FORM: { g: [string, string]; show?: Show; f: Field[] }[] = [
     { k: 'slab', lab: ['Deckenstärke', 'Slab thickness'], u: 'mm', st: 10 }] },
 ];
 const FIELDS: { el: HTMLElement; show?: Show; dis?: Show; k?: string }[] = [];
-const ctrlHTML = (fd: Field) => fd.sel ? `<select id="${fd.k}">${fd.sel.map(o => `<option value="${o[0]}">${pick(o[1])}</option>`).join('')}</select>`
+const ctrlHTML = (fd: Field) => fd.sel ? `<select id="${fd.k}">${fd.sel.filter(o => !o[2] || o[2]()).map(o => `<option value="${o[0]}">${pick(o[1])}</option>`).join('')}</select>`
   : `<input id="${fd.k}" type="number" step="${fd.st || 1}" inputmode="decimal">${fd.u ? `<span>${pick(fd.u)}</span>` : ''}`;
 function buildForm() {
   const f = $('form'), ob = $('opts'); f.innerHTML = ''; ob.innerHTML = ''; FIELDS.length = 0;
@@ -106,7 +109,7 @@ function buildForm() {
   });
   const h = document.createElement('p'); h.className = 'hint'; h.textContent = L('Werte sind Beispielwerte. Jede Änderung rechnet Modell, Pläne und Zuschnitt sofort neu. Eingaben bleiben in diesem Browser gespeichert.', 'Values are examples. Every change recalculates model, drawings and cut list at once. Inputs are kept in this browser.'); f.appendChild(h);
   for (const k in NUM) $<HTMLInputElement>(k).value = V[k as NumKey];
-  for (const k in SELD) $<HTMLSelectElement>(k).value = V[k as SelKey];
+  for (const k in SELD) { const e = $<HTMLSelectElement>(k); e.value = V[k]; if (e.value !== V[k]) { e.selectedIndex = 0; V[k] = e.value; } } // option not offered for this type
   $('auto').addEventListener('click', autoOpt);
 }
 function applyVis(p: Params) { FIELDS.forEach(F => { if (F.show) F.el.hidden = !F.show(p); if (F.dis && F.k) $<HTMLInputElement>(F.k).disabled = F.dis(p); }); }
