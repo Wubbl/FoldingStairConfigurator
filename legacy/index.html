@@ -1,0 +1,1308 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Klappstiegen-Planer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<style>
+/* Layout: Werkstatt-Planblatt. Parameterleiste links, 3D-Modell rechts, darunter Pläne und Zuschnitt. */
+:root{
+  --paper:#EEF1EF; --sheet:#FBFCFB; --ink:#1B2220; --muted:#5B6863; --line:#D3DAD7;
+  --accent:#1D6B5B; --accent-soft:#D5E8E2; --on-accent:#FFFFFF; --dim:#1D6B5B;
+  --ok:#2C7A4B; --warn:#A86A12; --bad:#B0372B;
+  --wood:#DDB47C; --wood-dark:#A97A47; --rail:#7B4E2B; --wall:#C7CFCB; --floor:#E3E8E5; --slab:#B9C2BE; --stage:#F6F8F7;
+  --steel:#5F6B68; --rod:#AEB8B4;
+  --f-display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --paper:#111615; --sheet:#171D1B; --ink:#E1E7E4; --muted:#93A29C; --line:#2A3431;
+  --accent:#5DB5A0; --accent-soft:#1E3631; --on-accent:#0B1210; --dim:#6CC2AD;
+  --ok:#5BBF84; --warn:#E0A54A; --bad:#EE7B6E;
+  --wood:#C99D63; --wood-dark:#94683A; --rail:#6E4527; --wall:#3B4643; --floor:#222A28; --slab:#4A5552; --stage:#151B19;
+  --steel:#9AA7A2; --rod:#CDD5D2;
+  color-scheme:dark; } }
+:root[data-theme="dark"]{
+  --paper:#111615; --sheet:#171D1B; --ink:#E1E7E4; --muted:#93A29C; --line:#2A3431;
+  --accent:#5DB5A0; --accent-soft:#1E3631; --on-accent:#0B1210; --dim:#6CC2AD;
+  --ok:#5BBF84; --warn:#E0A54A; --bad:#EE7B6E;
+  --wood:#C99D63; --wood-dark:#94683A; --rail:#6E4527; --wall:#3B4643; --floor:#222A28; --slab:#4A5552; --stage:#151B19;
+  --steel:#9AA7A2; --rod:#CDD5D2;
+  color-scheme:dark; }
+
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:1380px;margin:0 auto;display:grid;gap:28px}
+h1,h2,h3{font-family:var(--f-display);font-weight:600;letter-spacing:.01em;margin:0;text-wrap:balance}
+h1{font-size:30px;line-height:1.1}
+h2{font-size:22px}
+h3{font-size:17px}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;border-bottom:2px solid var(--ink);padding-bottom:10px}
+.top p{margin:0;color:var(--muted);max-width:62ch}
+.stamp{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.num,.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+
+.app{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:920px){.app{grid-template-columns:minmax(0,1fr)}}
+
+.panel{background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding:14px 16px;display:grid;gap:16px}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
+legend{font-family:var(--f-display);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);margin-bottom:4px;padding:0}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 92px;align-items:center;gap:8px}
+.f label{color:var(--ink);font-size:13px}
+.f small{display:block;color:var(--muted);font-size:11.5px;line-height:1.3}
+.in{position:relative}
+.in input,.in select{width:100%;box-sizing:border-box;font:500 13px/1 var(--f-mono);font-variant-numeric:tabular-nums;background:var(--paper);color:var(--ink);
+  border:1px solid var(--line);border-radius:4px;padding:7px 28px 7px 8px;text-align:right}
+.in select{text-align:left;padding-right:8px;font-family:var(--f-body)}
+.in input:disabled{opacity:.6;cursor:not-allowed}
+.in span{position:absolute;right:7px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--muted);pointer-events:none}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btn{font:600 13px/1 var(--f-body);border-radius:4px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);padding:9px 14px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.small{padding:6px 10px;font-size:12px}
+.hint{font-size:12px;color:var(--muted);margin:0}
+
+.stage{display:grid;gap:16px;min-width:0}
+.viewer{position:relative;background:var(--stage);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+#cv{display:block;width:100%;height:clamp(340px,58vh,620px);touch-action:pan-y;cursor:grab}
+#cv:active{cursor:grabbing}
+.hud{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;
+  background:color-mix(in srgb,var(--sheet) 88%,transparent);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.hud input[type=range]{flex:1 1 160px;accent-color:var(--accent);min-width:0}
+.hud .ang{font:500 14px var(--f-mono);min-width:5.5ch;text-align:right}
+.tools{position:absolute;top:10px;right:10px;display:flex;gap:6px;align-items:center}
+.tools .hint{background:color-mix(in srgb,var(--sheet) 85%,transparent);padding:4px 8px;border-radius:4px}
+.tools .btn{background:var(--sheet)}
+
+.figs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.fig{background:var(--sheet);padding:10px 12px;display:grid;gap:2px}
+.fig b{font:500 11px var(--f-body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.fig span{font:500 19px var(--f-mono);font-variant-numeric:tabular-nums}
+.fig i{font-style:normal;font-size:12px;color:var(--muted);margin-left:4px;font-family:var(--f-body)}
+.fig.fold span{color:var(--accent)}
+.checks{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.checks li{display:flex;gap:10px;align-items:flex-start;font-size:13px}
+.pill{flex:none;font:600 10.5px/1 var(--f-body);text-transform:uppercase;letter-spacing:.06em;padding:4px 7px;border-radius:3px;border:1px solid currentColor;min-width:44px;text-align:center}
+.pill.ok{color:var(--ok)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.info{color:var(--muted)}
+
+section.block{display:grid;gap:14px}
+.sec-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.sec-head p{margin:0;color:var(--muted);font-size:13px}
+.plans{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px}
+@media (max-width:820px){.plans{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding:12px 14px;display:grid;gap:10px;min-width:0}
+.card header{display:flex;align-items:baseline;gap:10px}
+.card header .pos{font:500 12px var(--f-mono);color:var(--on-accent);background:var(--accent);border-radius:3px;padding:2px 6px}
+.card header .qty{margin-left:auto;font:500 13px var(--f-mono);color:var(--muted)}
+.card .cap{font-size:12px;color:var(--muted);margin:0}
+svg.sv{width:100%;height:auto;display:block;overflow:visible}
+#sec{max-height:560px}
+.cuts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:16px}
+.cuts .wide{grid-column:1/-1}
+.notes{font-size:12.5px;display:grid;gap:8px}
+.notes ul{margin:0;padding-left:18px;display:grid;gap:3px}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--sheet)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font:600 11px var(--f-body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--paper)}
+td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.vx-tbl{font-size:12px;width:auto}
+.vx-tbl td,.vx-tbl th{padding:3px 10px 3px 0;border:0;background:none}
+
+/* SVG drawing styles */
+svg.sv *{vector-effect:non-scaling-stroke}
+svg.sv .edge{stroke:var(--ink);stroke-width:1.4;fill:none}
+svg.sv .cut{stroke:none}
+svg.sv .hl{stroke:var(--muted);stroke-width:.8}
+svg.sv .tread{fill:var(--wood);stroke:var(--ink);stroke-width:1}
+svg.sv .stringer{fill:var(--wood-dark);fill-opacity:.38;stroke:var(--ink);stroke-width:1.3}
+svg.sv .post{fill:var(--wood-dark);stroke:var(--ink);stroke-width:1}
+svg.sv .rail{fill:var(--rail);stroke:var(--ink);stroke-width:1}
+svg.sv .ghost{fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:5 4}
+svg.sv .behind{fill:var(--wood-dark);fill-opacity:.25;stroke:var(--muted);stroke-width:1;stroke-dasharray:4 3}
+svg.sv .axis{stroke:var(--muted);stroke-width:1;stroke-dasharray:8 4 2 4;fill:none}
+svg.sv .path{stroke:var(--accent);stroke-width:1.2;stroke-dasharray:4 4;fill:none}
+svg.sv .hinge{stroke:var(--accent);stroke-width:3;fill:none;stroke-linecap:round}
+svg.sv .hingept{fill:var(--sheet);stroke:var(--accent);stroke-width:2}
+svg.sv .blank{fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:6 4}
+svg.sv .piece{fill:var(--wood);fill-opacity:.55;stroke:var(--ink);stroke-width:1.6}
+svg.sv .postfoot{fill:none;stroke:var(--ink);stroke-width:1;stroke-dasharray:4 3}
+svg.sv .bolt{fill:var(--sheet);stroke:var(--ink);stroke-width:1.2}
+svg.sv .mark{stroke:var(--accent);stroke-width:1.4}
+.plans .span{grid-column:1/-1}
+svg.chart{width:100%;height:auto;display:block;max-height:300px}
+svg.chart text{fill:var(--muted);font:12px var(--f-mono)}
+svg.chart .grid{stroke:var(--line);stroke-width:1}
+svg.chart .zero{stroke:var(--muted);stroke-width:1.2}
+svg.chart .no{stroke:var(--muted);stroke-width:2;stroke-dasharray:6 5;fill:none}
+svg.chart .gs{stroke:var(--accent);stroke-width:2.6;fill:none}
+svg.chart .cur{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}
+svg.chart .dno{fill:var(--sheet);stroke:var(--muted);stroke-width:2}
+svg.chart .dgs{fill:var(--accent)}
+svg.sv .gasline{stroke:var(--steel);stroke-width:3;stroke-dasharray:6 3}
+svg.sv .gasbody{stroke:var(--steel);stroke-width:7;stroke-linecap:round}
+svg.sv .gasrod{stroke:var(--steel);stroke-width:2.5}
+svg.sv .gaspt{fill:var(--sheet);stroke:var(--steel);stroke-width:2}
+svg.sv .ordl{stroke:var(--dim);stroke-width:.7;stroke-dasharray:2 3}
+svg.sv .lbl.ord{fill:var(--dim);font-family:var(--f-mono)}
+svg.sv .lbl.ord.end{fill:var(--muted)}
+svg.sv .leaf{fill:var(--accent);fill-opacity:.2;stroke:var(--accent);stroke-width:1}
+.hpos{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px 12px;font-size:12px}
+.hpos li{display:flex;gap:8px;border-bottom:1px dotted var(--line);padding:2px 0}
+.hpos b{font-family:var(--f-mono);color:var(--accent);min-width:2ch;text-align:right}
+svg.sv .dim line,svg.sv .dimarc{stroke:var(--dim);stroke-width:.9;fill:none}
+svg.sv .dim text,svg.sv .dimt{fill:var(--dim);font-family:var(--f-mono);paint-order:stroke;stroke:var(--sheet);stroke-width:4px;stroke-linejoin:round}
+svg.sv .lbl{fill:var(--ink);font-family:var(--f-body);paint-order:stroke;stroke:var(--sheet);stroke-width:4px;stroke-linejoin:round}
+svg.sv .lbl.muted{fill:var(--muted)}
+svg.sv .lbl.vx{fill:var(--accent);font-family:var(--f-mono);font-weight:600}
+svg.sv .lbl.num{fill:var(--muted);font-family:var(--f-mono)}
+@media (prefers-reduced-motion: reduce){ *{scroll-behavior:auto} }
+/* v2: Bauart, Sprache, Blöcke */
+.topr{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:5px;overflow:hidden;background:var(--sheet)}
+.seg button{font:600 12px/1 var(--f-body);border:0;background:transparent;color:var(--muted);padding:7px 11px;cursor:pointer;min-width:38px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.types{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px}
+.type{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center;text-align:left;background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding:10px 12px;cursor:pointer;color:var(--ink);font:inherit}
+.type:hover{border-color:var(--muted)}
+.type[aria-checked="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:color-mix(in srgb,var(--accent-soft) 55%,var(--sheet))}
+.type svg{width:84px;height:58px;display:block}
+.type svg .ic-w{fill:var(--wood-dark);fill-opacity:.45;stroke:var(--ink);stroke-width:1.2}
+.type svg .ic-t{fill:var(--wood);stroke:var(--ink);stroke-width:1}
+.type svg .ic-h{fill:var(--accent)}
+.type svg .ic-a{fill:var(--sheet);stroke:var(--steel);stroke-width:1.6}
+.type b{display:block;font-family:var(--f-display);font-size:16.5px;font-weight:600;line-height:1.15}
+.type small{display:block;color:var(--muted);font-size:12px;line-height:1.35;margin-top:3px}
+.f[hidden]{display:none}
+.f:has(select){grid-template-columns:minmax(0,1fr) 158px}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:10px 16px;background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding:12px 16px}
+.opt label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px}
+.opt[hidden]{display:none}
+svg.sv .stringer-solid{fill:var(--wood-dark);fill-opacity:.9;stroke:var(--ink);stroke-width:1.3}
+#fold-v{max-height:640px}
+.fnote{font-size:11.5px;color:var(--muted);margin:0;line-height:1.35}
+.blk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px}
+.vx-wrap{max-height:240px;overflow:auto}
+svg.sv .joint{stroke:var(--accent);stroke-width:1.2;fill:none;stroke-dasharray:5 3}
+svg.sv .axle{stroke:var(--steel);stroke-width:2;stroke-dasharray:7 3;fill:none}
+svg.sv .axlept{fill:var(--sheet);stroke:var(--steel);stroke-width:2}
+svg.sv .steel{fill:var(--steel);fill-opacity:.35;stroke:var(--steel);stroke-width:1.2}
+svg.sv .bracket{fill:var(--steel);fill-opacity:.5;stroke:var(--ink);stroke-width:.8}
+svg.sv .blklbl{fill:var(--accent);font-family:var(--f-mono);font-weight:600;paint-order:stroke;stroke:var(--sheet);stroke-width:4px;stroke-linejoin:round}
+</style>
+</head><body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1 data-i="title">Klappstiegen-Planer</h1>
+      <p id="intro"></p>
+    </div>
+    <div class="topr">
+      <span class="stamp" id="stamp"></span>
+      <div class="seg" role="group" aria-label="Sprache / Language">
+        <button type="button" data-lang="de" aria-pressed="true">DE</button><button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="types" id="types" role="radiogroup"></div>
+  <div class="opts" id="opts"></div>
+
+  <div class="app">
+    <form class="panel" id="form" autocomplete="off" onsubmit="return false"></form>
+
+    <div class="stage">
+      <div class="viewer">
+        <canvas id="cv"></canvas>
+        <div class="tools">
+          <span class="hint" data-i="drag"></span>
+          <button class="btn ghost small" id="zin" type="button">+</button>
+          <button class="btn ghost small" id="zout" type="button">−</button>
+          <button class="btn ghost small" id="vdims" type="button" aria-pressed="true"></button>
+          <button class="btn ghost small" id="vreset" type="button" data-i="view"></button>
+        </div>
+        <div class="hud">
+          <button class="btn" id="play" type="button"></button>
+          <label for="theta" class="hint" data-i="angle"></label>
+          <input id="theta" type="range" min="0" max="90" step="0.5" value="0">
+          <span class="ang" id="ang">0°</span>
+        </div>
+      </div>
+      <div class="figs" id="figs"></div>
+      <ul class="checks" id="checks"></ul>
+    </div>
+  </div>
+
+  <section class="block">
+    <div class="sec-head"><h2 data-i="plans"></h2><p data-i="plansNote"></p></div>
+    <div class="plans">
+      <article class="card"><header><h3 data-i="side"></h3></header><svg class="sv" id="side-v" role="img"></svg></article>
+      <article class="card"><header><h3 data-i="sec"></h3><span class="qty" id="sec-cap"></span></header><svg class="sv" id="sec" role="img"></svg>
+        <p class="cap" id="sec-note"></p></article>
+      <article class="card span"><header><h3 data-i="folded"></h3><span class="qty" id="fold-cap"></span></header><svg class="sv" id="fold-v" role="img"></svg>
+        <p class="cap" id="fold-note"></p></article>
+      <article class="card span"><header><h3 data-i="force"></h3><span class="qty" id="force-cap"></span></header>
+        <svg class="chart" id="force" role="img"></svg>
+        <p class="cap" id="force-note"></p></article>
+    </div>
+  </section>
+
+  <section class="block" id="blk-sec">
+    <div class="sec-head"><h2 data-i="blocks"></h2><p id="blk-note"></p></div>
+    <div class="tbl-wrap"><table id="blklist"></table></div>
+    <div class="blk-grid" id="blks"></div>
+  </section>
+
+  <section class="block">
+    <div class="sec-head"><h2 data-i="cuts"></h2><p data-i="cutsNote"></p></div>
+    <div class="tbl-wrap"><table id="cutlist"></table></div>
+    <div class="cuts" id="cuts"></div>
+  </section>
+</div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const D2R=Math.PI/180,NS='http://www.w3.org/2000/svg';
+const S={lang:'de',type:'straight'};
+const loc=()=>S.lang==='en'?'en-GB':'de-AT';
+const mm=v=>Math.round(v).toLocaleString(loc());
+const d1=v=>v.toLocaleString(loc(),{minimumFractionDigits:1,maximumFractionDigits:1});
+const d2=v=>v.toLocaleString(loc(),{minimumFractionDigits:2,maximumFractionDigits:2});
+const L=(de,en)=>S.lang==='en'?en:de;
+const pick=x=>{if(typeof x==='function')x=x();return Array.isArray(x)?(S.lang==='en'?x[1]:x[0]):x;};
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const STK=()=>L('Stk','pcs');
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
+
+/* ---------- Texte ---------- */
+const I={
+  title:['Klappstiegen-Planer','Folding Stair Planner'],
+  drag:['Ziehen: drehen, Umschalt + Ziehen: verschieben','Drag: rotate, Shift + drag: pan'],view:['Reset','Reset'],angle:['Klappwinkel','Fold angle'],
+  plans:['Pläne','Drawings'],plansNote:['Querschnitt folgt dem Klappwinkel.','The cross-section follows the fold angle.'],
+  side:['Seitenansicht','Side view'],sec:['Querschnitt','Cross-section'],folded:['Ansicht geklappt (flach an der Wand)','Folded elevation (flat against the wall)'],
+  force:['Hebekraft','Lifting force'],blocks:['Blöcke','Blocks'],
+  cuts:['Zuschnitt','Cut list'],cutsNote:['Winkel immer zur Längskante des Rohteils. U = ab linkem Ende, V = ab Unterkante.','Angles always to the long edge of the blank. U = from left end, V = from bottom edge.']
+};
+const INTRO={
+  straight:['Gerade Wangen: die Wandwange bleibt an der Wand, die Stufen klappen an Bändern hoch, die Freiwange mit Handlauf hebt sich parallel zur Wand. Alle Maße in mm.','Straight stringers: the wall stringer stays on the wall, the treads fold up on hinges, the outer stringer with handrail lifts parallel to the wall. All dimensions in mm.'],
+  saw:['Ausgeschnittene Wangen: Wangen und Stufen sind aus einer Platte geschnitten. Die Stufen hängen auf der Wandwange und unter der Freiwange an Bändern. Geklappt liegt alles in einer Ebene flach an der Wand. Alle Maße in mm.','Cut-out stringers: stringers and treads are cut from one sheet. The treads hang on hinges on top of the wall stringer and under the outer stringer. Folded, everything lies in one plane flat against the wall. All dimensions in mm.'],
+  axle:['Ausgeschnittene Wangen mit Achsen: wie die ausgeschnittene Variante, aber jede Stufe dreht an zwei Stahlachsen. Die Achsen laufen durch Knaggen der Wangen und einen Zapfen der Stufe. Geklappt liegt alles in einer Ebene. Alle Maße in mm.','Cut-out stringers with axles: like the cut-out version, but each tread turns on two steel axles. The axles run through lugs on the stringers and a tenon on the tread. Folded, everything lies in one plane. All dimensions in mm.']
+};
+const TYPES=[
+  {k:'straight',t:['Gerade Wangen + Bänder','Straight stringers + hinges'],d:['Durchgehende Wangen, Klavierbänder. Die Freiwange hebt sich parallel.','Plain stringers, piano hinges. The outer stringer lifts in parallel.'],
+   ic:'<polygon class="ic-w" points="4,56 4,43 78,4 82,4 82,17 30,56"/>'+[0,1,2,3,4].map(i=>`<circle class="ic-h" cx="${14+i*14}" cy="${41-i*7.3}" r="1.8"/>`).join('')},
+  {k:'saw',t:['Ausgeschnittene Wangen + Bänder','Cut-out stringers + hinges'],d:['Wangen und Stufen aus einer Platte. Geklappt eine ebene Fläche an der Wand.','Stringers and treads from one sheet. Folds into one flat panel.'],
+   ic:'<polygon class="ic-w" points="6,56 6,47 19,47 19,38 32,38 32,29 45,29 45,20 58,20 58,11 71,11 71,3 82,3 82,18 32,56"/>'+[0,1,2,3,4].map(i=>`<circle class="ic-h" cx="${8+i*13}" cy="${47-i*9}" r="1.8"/>`).join('')},
+  {k:'axle',t:['Ausgeschnittene Wangen + Achsen','Cut-out stringers + axle shafts'],d:['Wie ausgeschnitten, Stufen drehen an Stahlachsen statt Bändern.','As cut-out, treads turn on steel axles instead of hinges.'],
+   ic:'<polygon class="ic-w" points="6,56 6,47 19,47 19,38 32,38 32,29 45,29 45,20 58,20 58,11 71,11 71,3 82,3 82,18 32,56"/>'+[0,1,2,3,4].map(i=>`<circle class="ic-a" cx="${9.5+i*13}" cy="${45-i*9}" r="2.4"/>`).join('')}
+];
+
+/* ---------- Parameter ---------- */
+const NUM={H:[2700,1500,5000],W:[800,500,1500],Lr:[3200,800,9000],n:[14,3,30],a:[245,150,400],f:[5,0,30],d:[40,20,80],t:[45,25,100],B:[300,150,600],ev:[40,0,150],
+  kb:[2,1,8],oB:[30,0,300],oT:[300,50,1500],hT:[300,0,1500],be:[15,0,80],bl:[30,10,60],dA:[16,8,30],nf:[2,1,4],rho:[470,300,1000],
+  Hh:[900,700,1200],hh:[50,30,100],hw:[50,30,100],pw:[60,40,140],pp:[60,40,140],ps:[1300,500,2500],gapW:[60,30,150],bs:[1000,400,1500],slab:[250,0,500]};
+const SELD={build:'one',joint:'puzzle',wall:'rechts',mode:'room',endB:'plumb',endT:'edge',cutT:'plumb',lift:'none',rail:'free'};
+const V={};for(const k in NUM)V[k]=String(NUM[k][0]);for(const k in SELD)V[k]=SELD[k];
+const KEY='klappstiege-v2';
+try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(o&&typeof o==='object'){if(o.lang==='en'||o.lang==='de')S.lang=o.lang;if(TYPES.some(t=>t.k===o.type))S.type=o.type;
+  if(o.V)for(const k in o.V)if(k in V)V[k]=String(o.V[k]);}}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({lang:S.lang,type:S.type,V}));}catch(e){}}
+
+const isSaw=()=>S.type!=='straight';
+// Auswahl oben (alle Varianten), Werte links
+const BAR=[
+  {k:'build',lab:['Wangen','Stringers'],sel:[['one',['aus einem Stück','one piece']],['mod',['modular aus Blöcken','modular blocks']]]},
+  {k:'joint',lab:['Blockverbindung','Block joint'],sel:[['puzzle',['Puzzle, rund (Fräse)','Puzzle, round (CNC)']],['dove',['Schwalbenschwanz','Dovetail']],['tenon',['Rechteckzapfen','Square tenon']],['butt',['Gerader Stoß + Lasche','Butt joint + splice plate']]],show:p=>p.build==='mod'},
+  {k:'wall',lab:['Wand in Gehrichtung','Wall when walking up'],sel:[['rechts',['rechts','right']],['links',['links','left']]]},
+  {k:'rail',lab:['Handlauf','Handrail'],sel:[['off',['ohne','none']],['free',['Freiwange, klappt mit','outer stringer, folds']],['wall',['Wand, fest','wall, fixed']]]},
+  {k:'endB',lab:['Wangenende unten','Stringer end, bottom'],sel:[['plumb',['lotrecht + Bodenschnitt','plumb + floor cut']],['square',['rechtwinkelig zur Wange','square to stringer']],['point',['spitz, nur Bodenschnitt','pointed, floor cut only']]],show:p=>p.type==='straight'},
+  {k:'endT',lab:['Wangenende oben','Stringer end, top'],sel:[['edge',['an der Deckenkante','at the slab edge']],['rest',['auf die Decke aufgelegt','resting on the upper floor']]]},
+  {k:'cutT',lab:['Endschnitt oben','Top end cut'],sel:[['plumb',['lotrecht','plumb']],['square',['rechtwinkelig zur Wange','square to stringer']]],show:p=>p.endT==='rest'},
+  {k:'lift',lab:['Hebehilfe','Lift assist'],sel:[['none',['ohne','none']],['gas',['Gasdruckfedern','gas springs']]]}
+];
+const FORM=[
+  {g:['Blöcke','Blocks'],show:p=>p.build==='mod',f:[
+    {k:'kb',lab:['Stufen je Block','Steps per block'],u:['Stk','pcs']},
+    {note:['Kleine Blöcke passen auf Plattenreste und in jede Fräse.','Small blocks fit offcuts and any CNC bed.']}]},
+  {g:['Geschoß & Lauf','Floor & run'],f:[
+    {k:'H',lab:['Geschoßhöhe','Floor height'],sm:['FFB unten bis FFB oben','finished floor to finished floor'],u:'mm',st:10},
+    {k:'W',lab:['Stiegenbreite','Stair width'],sm:['außen, über beide Wangen','outside, over both stringers'],u:'mm',st:10},
+    {k:'mode',lab:['Vorgabe','Input'],sel:[['room',['Platz im Raum','Available run']],['a',['Auftritt','Tread going']]]},
+    {k:'Lr',lab:['Lauflänge','Run length'],sm:['waagrecht, Vorderkante 1. Stufe bis Deckenkante','horizontal, first nosing to slab edge'],u:'mm',st:10,dis:p=>p.mode!=='room'},
+    {k:'n',lab:['Anzahl Steigungen','Number of risers'],u:['Stk','pcs']},
+    {k:'a',lab:['Auftritt a','Going g'],sm:['waagrecht, Vorderkante zu Vorderkante','horizontal, nosing to nosing'],u:'mm',st:5,dis:p=>p.mode==='room'},
+    {btn:'auto',lab:['Steigungen optimieren (2s + a = 630)','Optimise risers (2r + g = 630)']}]},
+  {g:['Holz','Timber'],f:[
+    {k:'t',lab:()=>isSaw()?['Plattendicke','Sheet thickness']:['Wangendicke','Stringer thickness'],sm:()=>isSaw()?['Wangen und Stufen','stringers and treads']:null,u:'mm'},
+    {k:'d',lab:['Stufendicke','Tread thickness'],u:'mm',st:2,show:p=>p.type==='straight'},
+    {k:'f',lab:['Stufenfuge','Tread gap'],sm:['Abstand zwischen den Stufen','gap between treads'],u:'mm'},
+    {k:'B',lab:['Wangenbreite','Stringer width'],sm:()=>isSaw()?['Rohteil, Zahnspitzen bis Kante','blank, tooth tips to edge']:['rechtwinkelig zur Längskante','square to the long edge'],u:'mm',st:5},
+    {k:'ev',lab:['Wange über Stufenkante','Stringer above nosing'],sm:['lotrecht gemessen','measured plumb'],u:'mm',st:5,show:p=>p.type==='straight'},
+    {k:'rho',lab:['Holzdichte kg/m³','Timber density kg/m³'],sm:['Fichte ≈ 470, Birke-Multiplex ≈ 680','spruce ≈ 470, birch ply ≈ 680'],st:10}]},
+  {g:['Wangenenden','Stringer ends'],show:p=>p.type!=='straight'||p.endB!=='point'||p.endT==='rest',f:[
+    {k:'oB',lab:()=>isSaw()?['Fuß Freiwange vor 1. Stufe','Outer stringer foot before 1st riser']:['Vorstand vor 1. Stufe','Projection before 1st nosing'],u:'mm',st:5,show:p=>p.type!=='straight'||p.endB!=='point'},
+    {k:'oT',lab:['Überstand über Deckenkante','Extension past slab edge'],sm:['waagrecht, liegt auf der Decke auf','horizontal, bears on the upper floor'],u:'mm',st:10,show:p=>p.endT==='rest'},
+    {k:'hT',lab:['Höhe über FFB oben max.','Max. height above upper floor'],sm:['darüber waagrecht abgeschnitten','cut level above this'],u:'mm',st:10,show:p=>p.endT==='rest'}]},
+  {g:['Scharniere','Hinges'],show:p=>p.type!=='axle',f:[
+    {k:'be',lab:['Abstand zu Stufenkanten','Distance to tread edges'],sm:['vorne und hinten','front and back'],u:'mm'},
+    {k:'bl',lab:['Lappenbreite','Leaf width'],sm:['je Lappen, ab Bandachse','per leaf, from the knuckle'],u:'mm'}]},
+  {g:['Achsen','Axles'],show:p=>p.type==='axle',f:[
+    {k:'dA',lab:['Achsdurchmesser','Axle diameter'],sm:['Rundstahl, je Stufe zwei Achsen','round steel bar, two per tread'],u:'mm'}]},
+  {g:['Gasdruckfedern','Gas springs'],show:p=>p.lift==='gas',f:[
+    {k:'nf',lab:['Anzahl Federn','Number of springs'],u:['Stk','pcs']}]},
+  {g:['Handlauf','Handrail'],show:p=>p.rail!=='off',f:[
+    {k:'Hh',lab:['Handlaufhöhe','Handrail height'],sm:['lotrecht über Stufenvorderkante','plumb above nosing'],u:'mm',st:10},
+    {k:'hh',lab:['Handlauf Höhe','Handrail depth'],u:'mm',st:5},
+    {k:'hw',lab:['Handlauf Breite','Handrail width'],u:'mm',st:5},
+    {k:'pw',lab:['Pfosten Breite','Post width'],u:'mm',st:5,show:p=>p.rail==='free'},
+    {k:'pp',lab:['Pfosten Dicke','Post thickness'],u:'mm',st:5,show:p=>p.rail==='free'},
+    {k:'ps',lab:['Pfostenabstand max.','Max. post spacing'],u:'mm',st:50,show:p=>p.rail==='free'},
+    {k:'gapW',lab:['Abstand zur Wand','Clearance to wall'],sm:['Wand bis Innenkante Handlauf','wall to inner face of rail'],u:'mm',st:5,show:p=>p.rail==='wall'},
+    {k:'bs',lab:['Halterabstand max.','Max. bracket spacing'],u:'mm',st:50,show:p=>p.rail==='wall'}]},
+  {g:['Umgebung','Surroundings'],f:[
+    {k:'slab',lab:['Deckenstärke','Slab thickness'],u:'mm',st:10}]}
+];
+const FIELDS=[];
+const ctrlHTML=fd=>fd.sel?`<select id="${fd.k}">${fd.sel.map(o=>`<option value="${o[0]}">${pick(o[1])}</option>`).join('')}</select>`
+  :`<input id="${fd.k}" type="number" step="${fd.st||1}" inputmode="decimal">${fd.u?`<span>${pick(fd.u)}</span>`:''}`;
+function buildForm(){
+  const f=$('form'),ob=$('opts');f.innerHTML='';ob.innerHTML='';FIELDS.length=0;
+  ob.setAttribute('aria-label',L('Ausführung','Configuration'));
+  BAR.forEach(fd=>{const d=document.createElement('div');d.className='opt';d.innerHTML=`<label for="${fd.k}">${pick(fd.lab)}</label><div class="in">${ctrlHTML(fd)}</div>`;
+    ob.appendChild(d);if(fd.show)FIELDS.push({el:d,show:fd.show});});
+  FORM.forEach(gr=>{const fs=document.createElement('fieldset');if(gr.show)FIELDS.push({el:fs,show:gr.show});
+    const lg=document.createElement('legend');lg.textContent=pick(gr.g);fs.appendChild(lg);
+    gr.f.forEach(fd=>{let row;
+      if(fd.btn){row=document.createElement('button');row.type='button';row.className='btn ghost small';row.id=fd.btn;row.textContent=pick(fd.lab);}
+      else if(fd.note){row=document.createElement('p');row.className='fnote';row.textContent=pick(fd.note);}
+      else{row=document.createElement('div');row.className='f';
+        const smt=fd.sm?pick(fd.sm):null,sm=smt?`<small>${smt}</small>`:'';
+        row.innerHTML=`<label for="${fd.k}">${pick(fd.lab)}${sm}</label><div class="in">${ctrlHTML(fd)}</div>`;}
+      fs.appendChild(row);if(fd.show||fd.dis)FIELDS.push({el:row,show:fd.show,dis:fd.dis,k:fd.k});});
+    f.appendChild(fs);});
+  const h=document.createElement('p');h.className='hint';h.textContent=L('Werte sind Beispielwerte. Jede Änderung rechnet Modell, Pläne und Zuschnitt sofort neu. Eingaben bleiben in diesem Browser gespeichert.','Values are examples. Every change recalculates model, drawings and cut list at once. Inputs are kept in this browser.');f.appendChild(h);
+  for(const k in NUM)$(k).value=V[k];for(const k in SELD)$(k).value=V[k];
+  $('auto').addEventListener('click',autoOpt);
+}
+function applyVis(p){FIELDS.forEach(F=>{if(F.show)F.el.hidden=!F.show(p);if(F.dis&&F.k)$(F.k).disabled=F.dis(p);});}
+function readP(){
+  const p={type:S.type};
+  for(const k in NUM){let v=parseFloat(V[k]);if(!isFinite(v))v=NUM[k][0];p[k]=clamp(v,NUM[k][1],NUM[k][2]);}
+  for(const k in SELD)p[k]=V[k]||SELD[k];
+  p.n=Math.round(p.n);p.kb=Math.round(p.kb);p.nf=Math.round(p.nf);
+  if(p.mode==='room')p.a=clamp(p.Lr/(p.n-1),100,500);
+  p.f=Math.min(p.f,p.a-50);p.be=Math.min(p.be,(p.a-p.f)/3);
+  p.mirror=p.wall==='links';
+  if(p.type!=='straight'){p.endB='riser';p.d=p.t;}   // aus einer Platte: Stufe so dick wie die Wange
+  return p;
+}
+
+/* ---------- 2D-Helfer ---------- */
+function clipHalf(poly,fn,snap){const out=[];for(let i=0;i<poly.length;i++){const P=poly[i],Q=poly[(i+1)%poly.length],fp=fn(P),fq=fn(Q);
+  if(fp>=0)out.push(P);if((fp>=0)!==(fq>=0)){const t=fp/(fp-fq);out.push(snap([P[0]+(Q[0]-P[0])*t,P[1]+(Q[1]-P[1])*t]));}}return out;}
+function clipX(poly,lo,hi){let p=poly;if(isFinite(lo))p=clipHalf(p,q=>q[0]-lo,q=>[lo,q[1]]);if(p.length&&isFinite(hi))p=clipHalf(p,q=>hi-q[0],q=>[hi,q[1]]);return p;}
+function dedupe(P){const o=[];P.forEach(q=>{const l=o[o.length-1];if(!l||Math.hypot(l[0]-q[0],l[1]-q[1])>.05)o.push(q);});
+  while(o.length>2&&Math.hypot(o[0][0]-o[o.length-1][0],o[0][1]-o[o.length-1][1])<.05)o.pop();
+  // kollineare Punkte entfernen
+  let ch=true;while(ch&&o.length>3){ch=false;for(let i=0;i<o.length;i++){const a=o[(i+o.length-1)%o.length],b=o[i],c=o[(i+1)%o.length];
+    const cr=(b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]);if(Math.abs(cr)<1e-3*Math.hypot(c[0]-a[0],c[1]-a[1])){o.splice(i,1);ch=true;break;}}}
+  return o;}
+const sArea=P=>{let A=0;for(let i=0;i<P.length;i++){const u=P[i],v=P[(i+1)%P.length];A+=u[0]*v[1]-v[0]*u[1];}return A/2;};
+const area=P=>Math.abs(sArea(P));
+const centroid=P=>{let A=0,cx=0,cz=0;for(let i=0;i<P.length;i++){const u=P[i],v=P[(i+1)%P.length],c=u[0]*v[1]-v[0]*u[1];A+=c;cx+=(u[0]+v[0])*c;cz+=(u[1]+v[1])*c;}A/=2;return A?[cx/(6*A),cz/(6*A)]:P[0];};
+const rect=(x0,x1,z0,z1)=>[[x0,z0],[x1,z0],[x1,z1],[x0,z1]];
+// lotrechte Ausdehnung eines Polygons an der Stelle x
+function spanAt(P,x){let lo=Infinity,hi=-Infinity;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];
+  if(Math.abs(a[0]-x)<.6){lo=Math.min(lo,a[1]);hi=Math.max(hi,a[1]);}
+  if((a[0]-x)*(b[0]-x)<0){const z=a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);lo=Math.min(lo,z);hi=Math.max(hi,z);}}
+  return[lo,hi];}
+// Verbindung an einer lotrechten Teilungslinie x, Zapfen zeigt nach +x
+function tabAt(P,x,style){const[lo,hi]=spanAt(P,x),h=hi-lo,zc=(lo+hi)/2;let pts=[],o={};
+  if(style==='dove'){const w2=clamp(h*.11,8,24),w3=w2*1.7,ln=clamp(h*.2,18,45);pts=[[x,zc-w2],[x+ln,zc-w3],[x+ln,zc+w3],[x,zc+w2]];o={w2,w3,ln};}
+  else if(style==='tenon'){const w2=clamp(h*.18,12,45),ln=clamp(h*.22,20,50);pts=[[x,zc-w2],[x+ln,zc-w2],[x+ln,zc+w2],[x,zc+w2]];o={w2,ln};}
+  else if(style==='butt'){o={pl:Math.round(clamp(h*.8,160,320)/10)*10};}
+  else{const rh=clamp(h*.16,10,30),w2=rh*.55,ln=rh*.45,b=Math.asin(w2/rh),hx=x+ln+rh*Math.cos(b);
+    pts=[[x,zc-w2],[x+ln,zc-w2]];for(let k=1;k<24;k++){const f=-Math.PI+b+(2*Math.PI-2*b)*k/24;pts.push([hx+rh*Math.cos(f),zc+rh*Math.sin(f)]);}
+    pts.push([x+ln,zc+w2],[x,zc+w2]);o={rh,w2,ln};}
+  return Object.assign({x,zc,h,lo,hi,pts,style},o);}
+function insertOnEdge(P,x,tab){for(let i=0;i<P.length;i++){const A=P[i],B=P[(i+1)%P.length];
+  if(Math.abs(A[0]-x)<.6&&Math.abs(B[0]-x)<.6&&tab.zc>Math.min(A[1],B[1])&&tab.zc<Math.max(A[1],B[1])){
+    const ins=B[1]>A[1]?tab.pts:tab.pts.slice().reverse();return P.slice(0,i+1).concat(ins,P.slice(i+1));}}
+  return P;}
+function makeBlocks(poly,splits,style){const xs=[-Infinity,...splits,Infinity],tabs=splits.map(x=>tabAt(poly,x,style)),out=[];
+  for(let j=0;j<xs.length-1;j++){let pc=clipX(poly,xs[j],xs[j+1]);if(pc.length<3)continue;pc=dedupe(pc);
+    if(j<splits.length&&tabs[j].pts.length)pc=insertOnEdge(pc,xs[j+1],tabs[j]);if(j>0&&tabs[j-1].pts.length)pc=insertOnEdge(pc,xs[j],tabs[j-1]);
+    out.push({j,poly:pc,lo:xs[j],hi:xs[j+1]});}
+  return{blocks:out,tabs};}
+
+/* ---------- Geometrie ----------
+   x = Gehrichtung (waagrecht), y = quer (Wand bei y = 0), z = oben. FFB unten z = 0.
+   Alle Bauarten klappen als Parallelogramm: Stufe dreht um den Wand-Drehpunkt Pw, die Freiwange verschiebt sich um R(θ)h − h. */
+function geom(p){
+  const g={p},n=p.n,s=p.H/n,a=p.a,ta=s/a,al=Math.atan(ta),ca=Math.cos(al),sa=Math.sin(al);
+  Object.assign(g,{n,s,a,ta,al,ca,sa,t:p.t,W:p.W,d:p.d});
+  const saw=g.saw=p.type!=='straight',ax=g.ax=p.type==='axle';g.par=true;g.mod=p.build==='mod';
+  g.L=(n-1)*a;g.c=p.W-2*p.t;g.lt=g.c-4;g.Bv=p.B/ca;
+  g.znose=x=>s+x*ta;
+  g.evE=saw?0:p.ev;
+  const off0=s+g.evE-(saw?p.d:0);
+  g.topLine=x=>off0+x*ta;            // Wandwange: Oberkante (gerade) bzw. Linie der Zahnspitzen (ausgeschnitten)
+  g.zbot=x=>g.topLine(x)-g.Bv;
+  g.D=a-p.f;g.hl=g.D-2*p.be;
+  g.treads=[];for(let i=1;i<=n-1;i++)g.treads.push({i,x0:(i-1)*a,x1:i*a-p.f,x1o:i*a-p.f,ztop:i*s});
+  const E=g.E=g.e=ax?Math.round(p.dA/2+10):0;g.lug=Math.round(clamp(g.D*.22,30,90));
+  const inLug=(tr,x)=>x<tr.x0+g.lug||(x>tr.x1o-g.lug&&x<=tr.x1o);
+  g.xE=p.endT==='rest'?g.L+p.oT:g.L;g.zCap=p.endT==='rest'?p.H+p.hT:p.H;
+  const B0=x=>Math.max(g.zbot(x),0);
+  /* Wandwange */
+  const top=[],bot=[];let xS,zS;
+  if(!saw){
+    let xF=-p.oB;
+    if(p.endB==='point'){xF=-off0/ta;top.push([xF,0]);xS=xF;zS=0;}
+    else if(p.endB==='square'){const Q=[xF,g.topLine(xF)],lf=Q[1]/ca,l=Math.min(lf,p.B);top.push(Q);xS=Q[0]+l*sa;zS=Math.max(0,Q[1]-l*ca);}
+    else{top.push([xF,g.topLine(xF)]);xS=xF;zS=B0(xF);}
+    top.push([g.xE,g.topLine(g.xE)]);
+  }else{
+    // Ausschnitt oben = Unterkante der Stufe; bei Achsen Knaggen vorne und hinten
+    for(const tr of g.treads){const i=tr.i,zt=tr.ztop-p.d;
+      if(ax){const zl=zt+2*E;top.push([tr.x0,zl],[tr.x0+g.lug,zl],[tr.x0+g.lug,zt],[tr.x1o-g.lug,zt],[tr.x1o-g.lug,zl],[tr.x1o,zl],[tr.x1o,zt],[i*a,zt]);}
+      else top.push([tr.x0,zt],[i*a,zt]);}
+    if(g.xE>g.L+.5)top.push([g.L,p.H-p.d],[g.xE,g.topLine(g.xE)]);
+    xS=0;zS=B0(0);
+  }
+  bot.push([xS,zS]);
+  const xb=g.xb=(g.Bv-off0)/ta;
+  if(xb>xS+.5&&xb<Math.min(g.xE,g.L)-.5)bot.push([xb,0]);
+  if(g.xE>g.L+.5){
+    const zL=B0(g.L);bot.push([g.L,zL]);if(zL<p.H-.5)bot.push([g.L,p.H]);
+    const xc=(p.H+g.Bv-off0)/ta;let P2;
+    if(p.cutT==='square'){const Q=top[top.length-1],lh=(Q[1]-p.H)/ca,l=Math.max(0,Math.min(lh,p.B));P2=[Q[0]+l*sa,Math.max(p.H,Q[1]-l*ca)];}
+    else P2=[g.xE,Math.max(g.zbot(g.xE),p.H)];
+    if(xc>g.L+.5&&xc<P2[0]-.5)bot.push([xc,p.H]);
+    bot.push(P2);
+  }else bot.push([g.L,B0(g.L)]);
+  g.strPoly=dedupe(clipHalf(top.concat(bot.slice().reverse()),q=>g.zCap-q[1],q=>[q[0],g.zCap]));
+  /* Freiwange: gerade = wie Wandwange; ausgeschnitten = liegt über den Stufen, Unterkante folgt den Stufenoberkanten */
+  const fTopL=x=>x*ta+g.Bv;
+  if(!saw)g.fPoly=g.strPoly;
+  else{
+    const xF=-Math.max(20,p.oB),und=[[xF,0],[0,0]];
+    for(const tr of g.treads){const i=tr.i,zu=tr.ztop;
+      if(ax){const zl=zu-2*E;und.push([tr.x0,zl],[tr.x0+g.lug,zl],[tr.x0+g.lug,zu],[tr.x1o-g.lug,zu],[tr.x1o-g.lug,zl],[tr.x1o,zl],[tr.x1o,zu],[i*a,zu]);}
+      else und.push([tr.x0,zu],[i*a,zu]);}
+    und.push([g.L,p.H]);
+    let tops;
+    if(g.xE>g.L+.5){
+      if(p.cutT==='square'){const Q=[g.xE,fTopL(g.xE)],l=Math.max(0,(Q[1]-p.H)/ca);und.push([g.xE+l*sa,p.H]);tops=[Q,[xF,fTopL(xF)]];}
+      else{und.push([g.xE,p.H]);tops=[[g.xE,fTopL(g.xE)],[xF,fTopL(xF)]];}
+    }else tops=[[g.L,fTopL(g.L)],[xF,fTopL(xF)]];
+    g.fPoly=dedupe(clipHalf(und.concat(tops),q=>g.zCap-q[1],q=>[q[0],g.zCap]));
+  }
+  const xs_=P=>P.map(q=>q[0]),zs_=P=>P.map(q=>q[1]);
+  g.xMin=Math.min(...xs_(g.strPoly),...xs_(g.fPoly));g.xMax=Math.max(...xs_(g.strPoly),...xs_(g.fPoly));
+  g.zMaxStr=Math.max(...zs_(g.strPoly));g.zMaxF=Math.max(...zs_(g.fPoly));
+  g.topAt=x=>{let z;
+    if(!saw||x>=g.L)z=g.topLine(x);else if(x<0)z=0;
+    else{const i=Math.floor(x/a)+1,tr=g.treads[i-1];z=i*s-p.d;if(ax&&tr&&inLug(tr,x))z+=2*E;}
+    return Math.min(z,g.zCap);};
+  g.botAt=x=>x>g.L?Math.max(g.zbot(x),p.H):B0(x);
+  g.fTopAt=saw?x=>Math.min(fTopL(x),g.zCap):g.topAt;
+  g.fBotAt=saw?x=>{if(x<0)return 0;if(x>=g.L)return p.H;const i=Math.floor(x/a)+1,tr=g.treads[i-1];let z=i*s;if(ax&&tr&&inLug(tr,x))z-=2*E;return z;}:g.botAt;
+  /* Teilung in Blöcke, beide Wangen an denselben Stellen */
+  g.splits=[];
+  if(g.mod){const k=Math.max(1,p.kb);for(let i=k;i<=n-1;i+=k){const xs=i*a-p.f/2;if(xs>g.xMin+150&&xs<g.xMax-150)g.splits.push(xs);}
+    if(g.splits.length&&g.xMax-g.splits[g.splits.length-1]<k*a*.45)g.splits.pop();}
+  {const m=makeBlocks(g.strPoly,g.splits,p.joint);g.blocks=m.blocks;g.tabs=m.tabs;}
+  {const m=makeBlocks(g.fPoly,g.splits,p.joint);g.fBlocks=m.blocks;g.fTabs=m.tabs;}
+  /* Drehpunkte und Bewegung */
+  if(!saw){g.pwOf=tr=>[p.t,tr.ztop];g.h=[g.c,-p.d];}
+  else{g.pwOf=tr=>[p.t-E,tr.ztop-p.d+E];g.h=[g.c+2*E,p.d-2*E];}
+  g.pfOf=tr=>{const P=g.pwOf(tr);return[P[0]+g.h[0],P[1]+g.h[1]];};
+  g.delta=th=>{const[hy,hz]=g.h,c_=Math.cos(th),s_=Math.sin(th);return[hy*c_-hz*s_-hy,hy*s_+hz*c_-hz];};
+  const d90=g.delta(Math.PI/2);g.lift=d90[1];g.shift=-d90[0];
+  // Bandachse auf den Wangen: Wandseite Lappen nach unten, Freiseite Lappen nach oben
+  g.hingeZ=(tr,free)=>saw?(free?tr.ztop:tr.ztop-p.d):(free?tr.ztop-p.d:tr.ztop);
+  g.axleZ=(tr,free)=>free?g.pfOf(tr)[1]:g.pwOf(tr)[1];
+  /* Gasdruckfedern */
+  g.gas=p.lift==='gas';g.sw=40;g.slots=[];
+  if(g.gas){const m=n-1,set=new Set();for(let k=0;k<p.nf;k++)set.add(Math.max(1,Math.min(m,Math.round((k+.5)*m/p.nf))));
+    g.slots=[...set].sort((x,y)=>x-y);g.slots.forEach(i=>{const tr=g.treads[i-1];tr.x1=Math.min(tr.x1,i*a-g.sw);tr.slot=true;});}
+  /* Handlauf */
+  g.rail=p.rail;g.zrt=x=>g.znose(x)+p.Hh;g.hv=p.hh/ca;g.zpt=x=>g.zrt(x)-g.hv;
+  g.zpb=saw?x=>x*ta+s+20:x=>g.zbot(x)+25;
+  g.posts=[];g.brackets=[];g.railPoly=null;
+  if(p.rail==='free'){
+    g.Lp=g.zpt(0)-g.zpb(0);
+    const xT=saw?g.L:(p.H-off0)/ta,xs0=Math.max(saw?0:xb,g.xMin)+20,xs1=Math.min(xT,g.L)-p.pw-20;
+    const k=xs1>xs0?Math.max(2,Math.ceil((xs1-xs0)/p.ps)+1):1;
+    for(let j=0;j<k;j++)g.posts.push(k===1?xs0:xs0+(xs1-xs0)*j/(k-1));
+    g.postSpacing=k>1?(xs1-xs0)/(k-1):0;
+    g.postPoly=x=>[[x,g.zpb(x)],[x+p.pw,g.zpb(x+p.pw)],[x+p.pw,g.zpt(x+p.pw)],[x,g.zpt(x)]];
+    g.xr0=Math.max(g.xMin,g.posts[0]-120);g.xr1=Math.min(g.L,g.posts[k-1]+p.pw+120);
+    g.yr0=p.W+p.pp/2-p.hw/2;g.yr1=g.yr0+p.hw;
+  }else if(p.rail==='wall'){
+    g.xr0=Math.max(g.xMin,-a*.5);g.xr1=g.L-40;g.yr0=p.gapW;g.yr1=p.gapW+p.hw;
+    const span=g.xr1-g.xr0-200,k=Math.max(2,Math.ceil(span/p.bs)+1);
+    for(let j=0;j<k;j++)g.brackets.push(g.xr0+100+span*j/(k-1));
+  }
+  if(g.xr0!==undefined)g.railPoly=[[g.xr0,g.zpt(g.xr0)],[g.xr0,g.zrt(g.xr0)],[g.xr1,g.zrt(g.xr1)],[g.xr1,g.zpt(g.xr1)]];
+  /* Klapplage */
+  const tr0=g.treads[0],P0=g.pwOf(tr0);
+  g.treadFoldY=P0[0]-(tr0.ztop-p.d-P0[1]);
+  g.wTot=p.W+(p.rail==='free'?p.pp:0);
+  g.depthFold=Math.max(p.t,g.treadFoldY,p.W+d90[0]+(p.rail==='free'?p.pp:0),p.rail==='wall'?g.yr1:0);
+  g.freeTop=Math.max(g.zMaxF,p.rail==='free'?g.zrt(g.xr1):-1e9);
+  g.peakFold=g.freeTop+g.lift-p.H;
+  /* Federgeometrie */
+  g.springAt=i=>{const xs=i*a-g.sw/2;return{xs,za:g.zbot(xs)+40,zm:saw?i*s+40:i*s+(s-p.d)/2};};
+  {const r=g.springAt(1);g.e2=r.zm-r.za;}
+  g.ys0=p.t+20;g.ys1=p.W-p.t-20;
+  g.springVec=th=>{const[dy,dz]=g.delta(th);return[g.ys1-g.ys0+dy,g.e2+dz];};
+  g.Ls=th=>Math.hypot(...g.springVec(th));
+  g.L0=g.Ls(0);g.L90=g.Ls(Math.PI/2);g.stroke=g.L90-g.L0;
+  /* Massen und Kräfte (virtuelle Arbeit, Kraft an der Freiwange in Bewegungsrichtung) */
+  const rho=p.rho*1e-9;
+  g.mFree=(area(g.fPoly)*p.t+(p.rail==='free'?g.posts.length*p.pw*p.pp*g.Lp+area(g.railPoly)*p.hw:0))*rho;
+  g.mTreads=g.treads.reduce((S_,tr)=>S_+(tr.x1-tr.x0)*(g.lt+(ax?4*E:0))*p.d,0)*rho;
+  const[hy,hz]=g.h,cy=p.t+2+g.lt/2-P0[0],cz=tr0.ztop-p.d/2-P0[1],R=Math.hypot(hy,hz)/1000;g.prog=1.3;
+  g.dU=th=>9.81*(g.mFree*(hy*Math.cos(th)-hz*Math.sin(th))+g.mTreads*(cy*Math.cos(th)-cz*Math.sin(th)))/1000;
+  g.dL=th=>(g.Ls(th+1e-4)-g.Ls(th-1e-4))/2e-4/1000;
+  g.shape=th=>1+(g.prog-1)*(g.L90-g.Ls(th))/Math.max(1,g.L90-g.L0);
+  g.P1=0;
+  if(g.gas&&g.stroke>1){let mr=Infinity;for(let k=0;k<=60;k++){const th=k*D2R,dl=g.dL(th);if(dl>1e-6)mr=Math.min(mr,g.dU(th)/(g.slots.length*g.shape(th)*dl));}
+    if(isFinite(mr))g.P1=Math.max(0,Math.floor(.9*mr/10)*10);}
+  g.handNo=th=>g.dU(th)/R;
+  g.handGas=th=>(g.dU(th)-g.slots.length*g.P1*g.shape(th)*g.dL(th))/R;
+  g.freed=(g.wTot-g.depthFold)*(g.L-g.xMin)/1e6;
+  const ks=[...Array(91).keys()].map(k=>k*D2R);
+  g.handMaxNo=Math.max(...ks.map(g.handNo));
+  g.handMaxGas=g.gas?Math.max(...ks.map(th=>Math.abs(g.handGas(th)))):g.handMaxNo;
+  return g;
+}
+
+/* ---------- 3D ---------- */
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const nrm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l];};
+const avg=pts=>{const s=[0,0,0];pts.forEach(q=>{s[0]+=q[0];s[1]+=q[1];s[2]+=q[2];});return s.map(v=>v/pts.length);};
+function newell(P){const n=[0,0,0];for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];n[0]+=(a[1]-b[1])*(a[2]+b[2]);n[1]+=(a[2]-b[2])*(a[0]+b[0]);n[2]+=(a[0]-b[0])*(a[1]+b[1]);}return nrm(n);}
+// Prisma aus xz-Polygon (y0 < y1), in x-Abschnitte zerlegt (bessere Tiefensortierung). Flächen mit Außennormale nach Umlaufsinn.
+function prism(poly,y0,y1,cuts,mat,xf){
+  if(sArea(poly)<0)poly=poly.slice().reverse();
+  const out=[],bounds=[-Infinity,...cuts,Infinity],isInt=x=>cuts.some(c=>Math.abs(c-x)<1e-6);
+  for(let k=0;k<bounds.length-1;k++){
+    const pc=clipX(poly,bounds[k],bounds[k+1]);if(pc.length<3||area(pc)<1)continue;
+    const A=pc.map(([x,z])=>xf([x,y0,z])),B=pc.map(([x,z])=>xf([x,y1,z]));
+    const faces=[A,B.slice().reverse()];
+    for(let i=0;i<pc.length;i++){const j=(i+1)%pc.length;
+      if(Math.abs(pc[i][0]-pc[j][0])<1e-6&&isInt(pc[i][0]))continue;
+      faces.push([A[i],B[i],B[j],A[j]]);}
+    out.push({faces,mat,seam:cuts.length>0,wind:true});
+  }
+  return out;
+}
+const box=(x0,x1,y0,y1,z0,z1,mat,xf)=>prism(rect(x0,x1,z0,z1),y0,y1,[],mat,xf)[0];
+function rodSolid(A,B,r,mat,M){const ax=nrm(sub(B,A)),ref=Math.abs(ax[0])<.9?[1,0,0]:[0,0,1];
+  const a=nrm(cross(ax,ref)).map(v=>v*r),b=nrm(cross(ax,a)).map(v=>v*r);
+  const P=(q,s1,s2)=>M([q[0]+a[0]*s1+b[0]*s2,q[1]+a[1]*s1+b[1]*s2,q[2]+a[2]*s1+b[2]*s2]);
+  const v=[P(A,-1,-1),P(A,1,-1),P(A,1,1),P(A,-1,1),P(B,-1,-1),P(B,1,-1),P(B,1,1),P(B,-1,1)];
+  return{faces:[[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]].map(f=>f.map(i=>v[i])),mat};}
+function mirrorFn(g){return g.p.mirror?q=>[-q[0],q[1],q[2]]:q=>q;}
+function midCuts(g,lo,hi){const c=[];for(let i=1;i<=g.n-1;i++){const x=(i-.5)*g.a;if(x>lo+20&&x<hi-20&&g.splits.every(sx=>Math.abs(sx-x)>90))c.push(x);}return c;}
+// Decke in Kacheln: große Flächen sortieren sonst falsch gegen die oberste Stufe
+function slabTiles(g,M){const p=g.p,x0=g.L,x1=g.L+700,y1=g.wTot+250,z0=p.H-p.slab,z1=p.H,out=[],nx=5,ny=Math.max(3,Math.ceil(y1/120)),nz=Math.max(1,Math.ceil(p.slab/120));
+  const add=(f,n)=>out.push({faces:[f.map(M)],mat:'slab',nrm:n,seam:true});
+  for(let i=0;i<nx;i++){const xa=x0+(x1-x0)*i/nx,xb=x0+(x1-x0)*(i+1)/nx;
+    for(let j=0;j<ny;j++){const ya=y1*j/ny,yb=y1*(j+1)/ny;add([[xa,ya,z1],[xb,ya,z1],[xb,yb,z1],[xa,yb,z1]],[0,0,1]);add([[xa,ya,z0],[xa,yb,z0],[xb,yb,z0],[xb,ya,z0]],[0,0,-1]);}
+    for(let k=0;k<nz;k++){const za=z0+(z1-z0)*k/nz,zb=z0+(z1-z0)*(k+1)/nz;add([[xa,y1,za],[xa,y1,zb],[xb,y1,zb],[xb,y1,za]],[0,1,0]);}}
+  for(let j=0;j<ny;j++){const ya=y1*j/ny,yb=y1*(j+1)/ny;for(let k=0;k<nz;k++){const za=z0+(z1-z0)*k/nz,zb=z0+(z1-z0)*(k+1)/nz;
+    add([[x0,ya,za],[x0,ya,zb],[x0,yb,zb],[x0,yb,za]],[-1,0,0]);add([[x1,ya,za],[x1,yb,za],[x1,yb,zb],[x1,ya,zb]],[1,0,0]);}}
+  return out;}
+// Lasche bei geradem Stoß: Wandwange innen unter den Bändern, Freiwange außen
+function platesFor(g,free){const p=g.p,P=free?g.fPoly:g.strPoly;return(free?g.fTabs:g.tabs).map(tb=>{
+  const x0=tb.x-tb.pl/2,x1=tb.x+tb.pl/2;let lo=-Infinity,hi=Infinity;
+  for(let k=0;k<=10;k++){const[a,b]=spanAt(P,x0+(x1-x0)*k/10);lo=Math.max(lo,a);hi=Math.min(hi,b);}
+  const tr=g.treads[Math.max(0,Math.round((tb.x+p.f/2)/g.a)-1)],clr=g.ax?2*g.E+10:p.bl+10;
+  const z0=lo+15,z1=free?hi-15:Math.min(hi-(g.saw?clr:10),tr.ztop-p.d-10,g.saw?Infinity:tr.ztop-p.bl-10);
+  return{x0,x1,z0,z1,ok:z1-z0>=40};});}
+function buildScene(g,thDeg){
+  const p=g.p,th=thDeg*D2R,M=mirrorFn(g),out=[],cs=Math.cos(th),sn=Math.sin(th);
+  const fix=q=>M(q),[dy,dz]=g.delta(th),mv=q=>M([q[0],q[1]+dy,q[2]+dz]);
+  const solids=(blocks,P0,y0,y1,xf)=>{const o=[],xs=P0.map(q=>q[0]),xa=Math.min(...xs),xb=Math.max(...xs);blocks.forEach(b=>{o.push(...prism(b.poly,y0,y1,midCuts(g,Math.max(b.lo,xa),Math.min(b.hi,xb)),'str',xf));});return o;};
+  const joints=(tabs,y,xf)=>tabs.map(tb=>({line:[[tb.x,tb.lo],...tb.pts,[tb.x,tb.hi]].map(([x,z])=>xf([x,y,z]))}));
+  out.push(...solids(g.blocks,g.strPoly,0,p.t,fix),...solids(g.fBlocks,g.fPoly,p.W-p.t,p.W,mv));
+  if(g.mod){out.push(...joints(g.tabs,p.t+.5,fix),...joints(g.fTabs,p.W+.5,mv));
+    if(p.joint==='butt'){platesFor(g,false).forEach(pl=>{if(pl.ok)out.push(box(pl.x0,pl.x1,p.t,p.t+18,pl.z0,pl.z1,'post',fix));});
+      platesFor(g,true).forEach(pl=>{if(pl.ok)out.push(box(pl.x0,pl.x1,p.W,p.W+18,pl.z0,pl.z1,'post',mv));});}}
+  g.treads.forEach(tr=>{const P=g.pwOf(tr);
+    const rot=q=>{const yy=q[1]-P[0],zz=q[2]-P[1];return M([q[0],P[0]+yy*cs-zz*sn,P[1]+yy*sn+zz*cs]);};
+    out.push(box(tr.x0,tr.x1,p.t+2,p.t+2+g.lt,tr.ztop-p.d,tr.ztop,'tread',rot));
+    if(g.ax){const E=g.E,xa=tr.x0+g.lug+3,xb=Math.min(tr.x1o-g.lug,tr.x1)-3,Pf=g.pfOf(tr);
+      out.push(box(xa,xb,p.t-2*E,p.t+2,tr.ztop-p.d,tr.ztop-p.d+2*E,'tread',rot),box(xa,xb,p.t+2+g.lt,p.W-p.t+2*E,tr.ztop-2*E,tr.ztop,'tread',rot));
+      out.push(rodSolid([tr.x0-3,P[0],P[1]],[tr.x1o+3,P[0],P[1]],p.dA/2,'steel',M),rodSolid([tr.x0-3,Pf[0]+dy,Pf[1]+dz],[tr.x1o+3,Pf[0]+dy,Pf[1]+dz],p.dA/2,'steel',M));}});
+  if(p.rail==='free'){g.posts.forEach(x=>out.push(...prism(g.postPoly(x),p.W,p.W+p.pp,[],'post',mv)));
+    out.push(...prism(g.railPoly,g.yr0,g.yr1,midCuts(g,g.xr0,g.xr1),'rail',mv));}
+  if(g.gas)g.slots.forEach(i=>{const sp=g.springAt(i),A=[sp.xs,g.ys0,sp.za],B=[sp.xs,g.ys1+dy,sp.zm+dz];
+    const u=nrm(sub(B,A)),lb=Math.max(60,g.L0-90),Bb=[A[0]+u[0]*lb,A[1]+u[1]*lb,A[2]+u[2]*lb];
+    out.push(rodSolid(A,Bb,11,'steel',M),rodSolid(Bb,B,4,'rod',M));});
+  if(p.rail==='wall'){out.push(...prism(g.railPoly,g.yr0,g.yr1,midCuts(g,g.xr0,g.xr1),'rail',fix));
+    g.brackets.forEach(x=>{const z=g.zpt(x),ym=(g.yr0+g.yr1)/2;out.push(box(x-12,x+12,0,ym+6,z-58,z-40,'steel',fix),box(x-6,x+6,ym-6,ym+6,z-40,z,'steel',fix));});}
+  out.push(...slabTiles(g,M));
+  return out;
+}
+const view={phi:-38,eps:22,zoom:1,dims:true,px:0,py:0};
+function camera(){const ph=view.phi*D2R,ep=view.eps*D2R;const dv=[Math.sin(ph)*Math.cos(ep),Math.cos(ph)*Math.cos(ep),Math.sin(ep)];
+  const r=nrm([-dv[1],dv[0],0]),f=[-dv[0],-dv[1],-dv[2]],u=cross(r,f);return{dv,r,u};}
+let COL={};
+function hex(h){h=h.trim().replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16);if(!isFinite(n))return[128,128,128];return[n>>16&255,n>>8&255,n&255];}
+function readColors(){const cs=getComputedStyle(document.documentElement);['wood','wood-dark','rail','wall','floor','slab','accent','line','ink','stage','muted','steel','rod','dim','sheet'].forEach(k=>{try{COL[k]=hex(cs.getPropertyValue('--'+k));}catch(e){COL[k]=[128,128,128];}});}
+const rgba=(c,k=1,a=1)=>`rgba(${Math.min(255,Math.round(c[0]*k))},${Math.min(255,Math.round(c[1]*k))},${Math.min(255,Math.round(c[2]*k))},${a})`;
+const MAT={str:'wood-dark',tread:'wood',post:'wood-dark',rail:'rail',slab:'slab',steel:'steel',rod:'rod'};
+const LV=nrm([-0.35,0.55,0.76]);
+
+const cv=$('cv'),ctx=cv.getContext('2d');
+let G=null;const state={theta:0};
+function render3D(){
+  if(!G||!ctx)return;const g=G,p=g.p,cam=camera();
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  const M=mirrorFn(g),sgn=p.mirror?-1:1;
+  const zMax=Math.max(p.H,g.zMaxStr,g.peakFold+p.H,g.railPoly?g.zrt(g.xr1):0);
+  const corners=[];for(const x of[g.xMin-(view.dims?450:150),Math.max(g.xMax,g.L)+350])for(const y of[0,g.wTot+(view.dims?360:0)])for(const z of[0,zMax])corners.push(M([x,y,z]));
+  let a=1e9,b=-1e9,c=1e9,d=-1e9;corners.forEach(q=>{const sx=dot(q,cam.r),sy=-dot(q,cam.u);a=Math.min(a,sx);b=Math.max(b,sx);c=Math.min(c,sy);d=Math.max(d,sy);});
+  const pad=H>400?70:60;
+  const sc=Math.min(W/(b-a),(H-pad)/(d-c))*0.9*view.zoom;
+  const ox=W/2-(a+b)/2*sc+view.px,oy=(H-pad)/2-(c+d)/2*sc+8+view.py;
+  const P=q=>[ox+dot(q,cam.r)*sc,oy-dot(q,cam.u)*sc];
+  const path=(pts,close=true)=>{ctx.beginPath();pts.forEach((q,i)=>{const s=P(q);i?ctx.lineTo(s[0],s[1]):ctx.moveTo(s[0],s[1]);});if(close)ctx.closePath();};
+  const fx0=g.xMin-900,fx1=Math.max(g.xMax,g.L)+1100,fy1=g.wTot+900;
+  path([[fx0,0,0],[fx1,0,0],[fx1,fy1,0],[fx0,fy1,0]].map(M));ctx.fillStyle=rgba(COL.floor);ctx.fill();
+  ctx.strokeStyle=rgba(COL.line,1,.9);ctx.lineWidth=1;
+  for(let x=Math.ceil(fx0/500)*500;x<=fx1;x+=500){ctx.beginPath();const s0=P(M([x,0,0])),s1=P(M([x,fy1,0]));ctx.moveTo(s0[0],s0[1]);ctx.lineTo(s1[0],s1[1]);ctx.stroke();}
+  for(let y=500;y<=fy1;y+=500){ctx.beginPath();const s0=P(M([fx0,y,0])),s1=P(M([fx1,y,0]));ctx.moveTo(s0[0],s0[1]);ctx.lineTo(s1[0],s1[1]);ctx.stroke();}
+  if(state.theta>0.5){path([[g.xMin,g.depthFold,1],[g.L,g.depthFold,1],[g.L,g.wTot,1],[g.xMin,g.wTot,1]].map(M));ctx.fillStyle=rgba(COL.accent,1,0.28*state.theta/90);ctx.fill();}
+  path([[fx0,0,0],[fx1,0,0],[fx1,0,zMax+500],[fx0,0,zMax+500]].map(M));ctx.fillStyle=rgba(COL.wall);ctx.fill();
+  const items=[];
+  for(const so of buildScene(g,state.theta)){
+    if(so.line){items.push({line:so.line,depth:dot(avg(so.line),cam.dv)+4});continue;}
+    const cen=avg(so.faces.flat());
+    for(const f of so.faces){let n=newell(f);const fc=avg(f);
+      if(so.nrm)n=[so.nrm[0]*sgn,so.nrm[1],so.nrm[2]];else if(so.wind)n=n.map(v=>v*sgn);else if(dot(n,sub(fc,cen))<0)n=n.map(v=>-v);
+      if(dot(n,cam.dv)<=1e-4)continue;items.push({f,depth:dot(fc,cam.dv),n,mat:so.mat,seam:so.seam});}}
+  items.sort((x,y)=>x.depth-y.depth);
+  for(const F of items){
+    if(F.line){path(F.line,false);ctx.strokeStyle=rgba(COL.accent,1,.95);ctx.lineWidth=1.3;ctx.stroke();continue;}
+    const base=COL[MAT[F.mat]],k=0.62+0.45*Math.max(0,dot(F.n,LV));
+    path(F.f);ctx.fillStyle=rgba(base,k);ctx.fill();
+    ctx.strokeStyle=F.seam?rgba(base,k):rgba(base,k*0.62);ctx.lineWidth=F.seam?0.8:0.9;ctx.lineJoin='round';ctx.stroke();}
+  if(view.dims)drawRoomDims(g,P,M);
+}
+function drawRoomDims(g,P,M){
+  const p=g.p,col=rgba(COL.dim),bg=rgba(COL.sheet,1,.9);
+  const S2=q=>P(M(q)),add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+  ctx.save();ctx.font='500 12px "JetBrains Mono", ui-monospace, monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+  const dim3=(p1,p2,off,txt)=>{
+    const a0=S2(p1),b0=S2(p2),a=S2(add(p1,off)),b=S2(add(p2,off));
+    ctx.strokeStyle=col;ctx.lineWidth=.8;ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(a0[0],a0[1]);ctx.lineTo(a[0],a[1]);ctx.moveTo(b0[0],b0[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+    ctx.setLineDash([]);ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+    let dx=b[0]-a[0],dy=b[1]-a[1];const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;const tx=(dx-dy)*5,ty=(dy+dx)*5;
+    [a,b].forEach(q=>{ctx.beginPath();ctx.moveTo(q[0]-tx,q[1]-ty);ctx.lineTo(q[0]+tx,q[1]+ty);ctx.stroke();});
+    const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,w=ctx.measureText(txt).width+12;
+    ctx.fillStyle=bg;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(mx-w/2,my-10,w,20,4);else ctx.rect(mx-w/2,my-10,w,20);ctx.fill();
+    ctx.strokeStyle=col;ctx.lineWidth=.8;ctx.stroke();ctx.fillStyle=col;ctx.fillText(txt,mx,my+.5);};
+  const yo=g.wTot;
+  dim3([0,yo,0],[g.L,yo,0],[0,320,0],`${L('Lauflänge','Run')} ${mm(g.L)}`);
+  dim3([g.L,yo,0],[g.L,yo,p.H],[0,320,0],`${L('Geschoßhöhe','Floor height')} ${mm(p.H)}`);
+  if(p.slab>0)dim3([g.L+350,0,0],[g.L+350,0,p.H-p.slab],[0,0,0],`${L('lichte Höhe','headroom')} ${mm(p.H-p.slab)}`);
+  dim3([g.xMin,0,0],[g.xMin,yo,0],[-380,0,0],`${L('Breite','Width')} ${mm(yo)}`);
+  if(state.theta>45)dim3([g.L/2,0,0],[g.L/2,g.depthFold,0],[0,0,0],`${L('geklappt','folded')} ${mm(g.depthFold)}`);
+  ctx.restore();
+}
+
+/* ---------- SVG-Blatt ---------- */
+function sheet(svg,minx,maxx,minz,maxz,fs){
+  svg.textContent='';svg.setAttribute('viewBox',`0 0 ${(maxx-minx).toFixed(1)} ${(maxz-minz).toFixed(1)}`);
+  const X=x=>x-minx,Y=z=>maxz-z,pts=a=>a.map(q=>X(q[0]).toFixed(1)+','+Y(q[1]).toFixed(1)).join(' ');
+  const K={fs,
+    hatch(id){const d=el('defs',{},svg);const pt=el('pattern',{id,patternUnits:'userSpaceOnUse',width:fs*.7,height:fs*.7,patternTransform:'rotate(45)'},d);el('line',{x1:0,y1:0,x2:0,y2:fs*.7,class:'hl'},pt);return`url(#${id})`;},
+    poly(a,cls,attrs){return el('polygon',Object.assign({points:pts(a),class:cls||''},attrs||{}),svg);},
+    pline(a,cls){return el('polyline',{points:pts(a),class:cls||''},svg);},
+    line(a,b,cls){return el('line',{x1:X(a[0]),y1:Y(a[1]),x2:X(b[0]),y2:Y(b[1]),class:cls||''},svg);},
+    circle(c,r,cls){return el('circle',{cx:X(c[0]),cy:Y(c[1]),r,class:cls||''},svg);},
+    text(q,str,o={}){const t=el('text',{x:X(q[0]),y:Y(q[1]),'font-size':fs*(o.k||1),class:'lbl '+(o.cls||''),'text-anchor':o.anchor||'middle','dominant-baseline':'middle'},svg);
+      if(o.rot)t.setAttribute('transform',`rotate(${o.rot} ${X(q[0])} ${Y(q[1])})`);t.textContent=str;return t;},
+    dim(p1,p2,off,label){
+      const A=[X(p1[0]),Y(p1[1])],B=[X(p2[0]),Y(p2[1])];let dx=B[0]-A[0],dy=B[1]-A[1];const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;
+      const nx=dy,ny=-dx,sg=off>=0?1:-1,gg=el('g',{class:'dim'},svg),Ln=(x1,y1,x2,y2)=>el('line',{x1,y1,x2,y2},gg);
+      const A2=[A[0]+nx*off,A[1]+ny*off],B2=[B[0]+nx*off,B[1]+ny*off];
+      if(Math.abs(off)>fs*.3){const e0=fs*.2*sg,e1=fs*.35*sg;Ln(A[0]+nx*e0,A[1]+ny*e0,A2[0]+nx*e1,A2[1]+ny*e1);Ln(B[0]+nx*e0,B[1]+ny*e0,B2[0]+nx*e1,B2[1]+ny*e1);}
+      Ln(A2[0],A2[1],B2[0],B2[1]);const tk=fs*.3,tx=(dx-nx)*tk,ty=(dy-ny)*tk;
+      Ln(A2[0]-tx,A2[1]-ty,A2[0]+tx,A2[1]+ty);Ln(B2[0]-tx,B2[1]-ty,B2[0]+tx,B2[1]+ty);
+      let ang=Math.atan2(dy,dx)*180/Math.PI;if(ang>90.01)ang-=180;if(ang<-90.01)ang+=180;
+      const mx=(A2[0]+B2[0])/2+nx*sg*fs*.62,my=(A2[1]+B2[1])/2+ny*sg*fs*.62;
+      const t=el('text',{x:mx,y:my,'font-size':fs*.88,'text-anchor':'middle','dominant-baseline':'middle',transform:`rotate(${ang.toFixed(2)} ${mx} ${my})`},gg);t.textContent=label;},
+    arc(c,r,a0,a1,label){const P=[];for(let k=0;k<=24;k++){const a=(a0+(a1-a0)*k/24)*D2R;P.push([c[0]+r*Math.cos(a),c[1]+r*Math.sin(a)]);}
+      el('polyline',{points:pts(P),class:'dimarc'},svg);const am=(a0+a1)/2*D2R;
+      const t=el('text',{x:X(c[0]+(r+fs*1.6)*Math.cos(am)),y:Y(c[1]+(r+fs*1.6)*Math.sin(am)),'font-size':fs*.88,class:'dimt','text-anchor':'middle','dominant-baseline':'middle'},svg);t.textContent=label;},
+    // Schnittwinkel zur Längskante (Rohteilkante V = 0 bzw. V = Wd), auf der Abfallseite eingezeichnet
+    cutAngles(P,Wd){const onL=q=>Math.abs(q[1])<.5||Math.abs(q[1]-Wd)<.5,isLong=(a,b)=>onL(a)&&onL(b)&&Math.abs(a[1]-b[1])<.5;
+      P.forEach((q,k)=>{if(!onL(q))return;[P[(k+P.length-1)%P.length],P[(k+1)%P.length]].forEach(o=>{if(isLong(q,o))return;
+        let cx=o[0]-q[0],cy=o[1]-q[1];const l=Math.hypot(cx,cy);if(l<1)return;cx/=l;cy/=l;
+        const ang=Math.acos(Math.min(1,Math.abs(cx)))*180/Math.PI;if(ang<1||ang>89.5)return;
+        const e=cx>=0?0:180;let a1=Math.atan2(cy,cx)*180/Math.PI;if(e===180&&a1<0)a1+=360;
+        K.arc(q,fs*2.2,e,a1,`${d1(ang)}°`);});});}
+  };
+  return K;
+}
+const LBL=i=>{const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ';return i<26?A[i]:A[Math.floor(i/26)-1]+A[i%26];};
+function blockLabels(K,g,blocks,pre,shift){if(!g.mod)return;blocks.forEach((b,i)=>{const c=centroid(b.poly);K.text([c[0],c[1]+(shift||0)],`${pre}${i+1}`,{k:.75,cls:'blklbl'});});}
+
+/* ---------- Seitenansicht ---------- */
+function renderSide(){
+  const g=G,p=g.p,top=Math.max(p.H,g.zMaxStr,g.zMaxF,g.railPoly?g.zrt(g.xr1):0)+220;
+  const minx=Math.min(-g.a,g.xMin)-350,maxx=Math.max(g.xMax,g.L)+950,minz=-430,maxz=top,fs=(maxx-minx)*.0175;
+  const K=sheet($('side-v'),minx,maxx,minz,maxz,fs),H=K.hatch('hs');
+  $('side-v').setAttribute('aria-label',L('Seitenansicht mit Bemaßung','Side view with dimensions'));
+  K.poly(rect(minx,maxx,-110,0),'cut',{fill:H});K.line([minx,0],[maxx,0],'edge');
+  K.poly(rect(g.L,maxx,p.H-p.slab,p.H),'cut',{fill:H});K.pline([[maxx,p.H-p.slab],[g.L,p.H-p.slab],[g.L,p.H],[maxx,p.H]],'edge');
+  if(p.rail==='wall'){K.poly(g.railPoly,'rail');g.brackets.forEach(x=>K.poly(rect(x-12,x+12,g.zpt(x)-58,g.zpt(x)),'bracket'));}
+  if(g.saw)g.blocks.forEach(b=>K.poly(b.poly,'stringer'));
+  g.treads.forEach(tr=>K.poly(rect(tr.x0,tr.x1,tr.ztop-p.d,tr.ztop),'tread'));
+  g.fBlocks.forEach(b=>K.poly(b.poly,'stringer'));
+  if(g.ax)g.treads.forEach(tr=>{[false,true].forEach(fr=>{const z=g.axleZ(tr,fr);K.line([tr.x0,z],[tr.x1o,z],'axle');});});
+  if(g.mod){blockLabels(K,g,g.fBlocks,'F',0);if(g.saw)blockLabels(K,g,g.blocks,'W',0);}
+  if(p.rail==='free'){g.posts.forEach(x=>K.poly(g.postPoly(x),'post'));K.poly(g.railPoly,'rail');}
+  if(g.gas)g.slots.forEach(i=>{const sp=g.springAt(i);K.line([sp.xs,sp.za],[sp.xs,sp.zm],'gasline');K.text([sp.xs,sp.za-fs*.8],L('GF','GS'),{k:.7,cls:'muted'});});
+  K.line([-g.a,0],[g.L,g.znose(g.L)],'axis');
+  if(g.n<=22)g.treads.forEach(tr=>K.text([(tr.x0+tr.x1)/2,tr.ztop+fs*.75],String(tr.i),{k:.7,cls:'num'}));
+  K.dim([0,0],[g.L,0],-(110+fs*1.7),`${L('Lauflänge','Run')} ${mm(g.L)} = ${g.n-1} × ${d1(g.a)}`);
+  K.dim([g.L+520,0],[g.L+520,p.H],0.001,`${g.n} × ${d1(g.s)} = ${mm(p.H)}`);
+  K.dim([0,0],[0,g.s],fs*1.6,`s ${d1(g.s)}`);
+  if(g.n>=3&&!g.saw)K.dim([g.a,2*g.s],[2*g.a,2*g.s],fs*1.3,`a ${d1(g.a)}`);
+  K.arc([-g.a,0],g.a*1.25,0,g.al/D2R,`${d1(g.al/D2R)}°`);
+  if(g.railPoly){const xc=p.rail==='free'?g.posts[0]+p.pw/2:g.brackets[0];K.dim([xc,g.znose(xc)],[xc,g.zrt(xc)],fs*1.5,mm(p.Hh));}
+  if(p.endT==='rest'){K.dim([g.L,p.H],[g.xE,p.H],-fs*1.1,mm(p.oT));const zm=Math.max(g.zMaxStr,g.zMaxF);if(zm>p.H+5)K.dim([g.xMax,p.H],[g.xMax,zm],-fs*1.2,mm(zm-p.H));}
+  if(!g.saw&&p.endB!=='point'&&p.oB>0)K.dim([g.xMin,g.topLine(g.xMin)],[0,g.topLine(g.xMin)],fs*1.2,mm(p.oB));
+  K.text([minx+fs*1.6,fs*.9],'±0',{k:.85,cls:'muted',anchor:'start'});
+  K.text([maxx-fs*.6,p.H+fs*.9],`+${mm(p.H)}`,{k:.85,cls:'muted',anchor:'end'});
+}
+
+/* ---------- Querschnitt (animiert) ---------- */
+// Zapfen mit rundem Ende um den Drehpunkt (y = quer, z = oben)
+function tenonPts(yIn,P,r,side){const o=[];
+  if(side<0){o.push([yIn,P[1]-r],[yIn,P[1]+r]);for(let k=0;k<=12;k++){const a=Math.PI/2+Math.PI*k/12;o.push([P[0]+r*Math.cos(a),P[1]+r*Math.sin(a)]);}}
+  else{o.push([yIn,P[1]+r],[yIn,P[1]-r]);for(let k=0;k<=12;k++){const a=-Math.PI/2+Math.PI*k/12;o.push([P[0]+r*Math.cos(a),P[1]+r*Math.sin(a)]);}}
+  return o;}
+function renderSection(){
+  const g=G,p=g.p,th=state.theta*D2R;
+  const i=Math.max(1,Math.min(g.n-1,Math.round((g.n-1)/2))),tr=g.treads[i-1],xm=(tr.x0+tr.x1)/2,zi=tr.ztop;
+  $('sec-cap').textContent=L(`bei Stufe ${i}`,`at tread ${i}`);
+  $('sec').setAttribute('aria-label',L('Querschnitt mit Klappbewegung','Cross-section with folding motion'));
+  const sg=p.mirror?1:-1,T=(y,z)=>[sg*y,z];
+  const wb=g.botAt(xm),wt=g.topAt(xm),fb=g.fBotAt(xm),ft=g.fTopAt(xm),cs=Math.cos(th),sn=Math.sin(th),Pw=g.pwOf(tr),[hy,hz]=g.h,E=g.E;
+  const yMin=-200,yMax=g.wTot+80,zMin=Math.min(wb,fb)-200,zMax=Math.max(ft,p.rail==='free'?g.zrt(xm):ft)+g.lift+230;
+  const minx=Math.min(sg*yMin,sg*yMax),maxx=Math.max(sg*yMin,sg*yMax),fs=Math.max(maxx-minx,(zMax-zMin)*.62)*.034;
+  const K=sheet($('sec'),minx,maxx,zMin,Math.max(zMax,p.rail==='wall'?g.zrt(xm)+200:0),fs),H=K.hatch('hc');
+  const zTopSheet=Math.max(zMax,p.rail==='wall'?g.zrt(xm)+200:0);
+  K.poly([T(yMin,zMin),T(0,zMin),T(0,zTopSheet),T(yMin,zTopSheet)],'cut',{fill:H});K.line(T(0,zMin),T(0,zTopSheet),'edge');
+  K.text(T(-100,zTopSheet-fs*2),L('Wand','Wall'),{k:.9});
+  K.poly([T(0,wb),T(p.t,wb),T(p.t,wt),T(0,wt)],'stringer');
+  if(g.ax)K.poly([T(0,wt),T(p.t,wt),T(p.t,wt+2*E),T(0,wt+2*E)],'behind');
+  const lab=(y,z,s)=>K.text(T(y,z),s,{k:.82});
+  if(p.rail==='wall'){K.poly([T(g.yr0,g.zpt(xm)),T(g.yr1,g.zpt(xm)),T(g.yr1,g.zrt(xm)),T(g.yr0,g.zrt(xm))],'rail');
+    const ym=(g.yr0+g.yr1)/2;K.poly([T(0,g.zpt(xm)-58),T(ym+6,g.zpt(xm)-58),T(ym+6,g.zpt(xm)),T(ym-6,g.zpt(xm)),T(ym-6,g.zpt(xm)-40),T(0,g.zpt(xm)-40)],'bracket');
+    lab(ym,g.zrt(xm)+fs*1.1,L('Handlauf','Handrail'));}
+  const R=(y,z,c_,s_)=>{const yy=y-Pw[0],zz=z-Pw[1];return[Pw[0]+yy*c_-zz*s_,Pw[1]+yy*s_+zz*c_];};
+  const parts=(c_,s_,cls)=>{const[dy,dz]=g.delta(Math.atan2(s_,c_)),sh=(y,z)=>T(y+dy,z+dz),rt=a=>a.map(([y,z])=>T(...R(y,z,c_,s_)));
+    K.poly(rt(rect(p.t+2,p.t+2+g.lt,zi-p.d,zi)),cls||'tread');
+    if(g.ax){K.poly(rt(tenonPts(p.t+2,Pw,E,-1)),cls||'tread');K.poly(rt(tenonPts(p.t+2+g.lt,g.pfOf(tr),E,1)),cls||'tread');}
+    K.poly([sh(p.W-p.t,fb),sh(p.W,fb),sh(p.W,ft),sh(p.W-p.t,ft)],cls||'stringer');
+    if(g.ax&&!cls)K.poly([sh(p.W-p.t,fb-2*E),sh(p.W,fb-2*E),sh(p.W,fb),sh(p.W-p.t,fb)],'behind');
+    if(p.rail==='free'){K.poly([sh(p.W,g.zpb(xm)),sh(p.W+p.pp,g.zpb(xm)),sh(p.W+p.pp,g.zpt(xm)),sh(p.W,g.zpt(xm))],cls||'behind');
+      K.poly([sh(g.yr0,g.zpt(xm)),sh(g.yr1,g.zpt(xm)),sh(g.yr1,g.zrt(xm)),sh(g.yr0,g.zrt(xm))],cls||'rail');}
+    return{dy,dz};};
+  if(state.theta>0.3)parts(1,0,'ghost');
+  const arc=[];for(let k=0;k<=30;k++){const a=k/30*Math.PI/2;arc.push(T(Pw[0]+hy*Math.cos(a)-hz*Math.sin(a),Pw[1]+hy*Math.sin(a)+hz*Math.cos(a)));}
+  K.pline(arc,'path');
+  const{dy,dz}=parts(cs,sn);
+  if(g.gas&&g.slots.length){const j=g.slots.reduce((b,x)=>Math.abs(x-i)<Math.abs(b-i)?x:b,g.slots[0]),sp=g.springAt(j),sh=(i-j)*g.s;
+    const A=T(g.ys0,sp.za+sh),B=T(g.ys1+dy,sp.zm+sh+dz),ln=Math.hypot(B[0]-A[0],B[1]-A[1])||1,lb=Math.min(ln,Math.max(60,g.L0-90));
+    const Bb=[A[0]+(B[0]-A[0])*lb/ln,A[1]+(B[1]-A[1])*lb/ln];
+    K.line(A,Bb,'gasbody');K.line(Bb,B,'gasrod');K.circle(A,fs*.2,'gaspt');K.circle(B,fs*.2,'gaspt');
+    K.text([(A[0]+Bb[0])/2,(A[1]+Bb[1])/2-fs*.9],L(`Gasdruckfeder (Stufe ${j})`,`Gas spring (tread ${j})`),{k:.7,cls:'muted'});}
+  const Pf=[Pw[0]+hy+dy,Pw[1]+hz+dz];
+  if(g.ax){K.circle(T(...Pw),Math.max(fs*.2,p.dA/2),'axlept');K.circle(T(...Pf),Math.max(fs*.2,p.dA/2),'axlept');}
+  else{K.circle(T(...Pw),fs*.28,'hingept');K.circle(T(...Pf),fs*.28,'hingept');}
+  lab(p.t/2+fs*.2,wb-fs*1.2,L('Wandwange','Wall stringer'));
+  lab(p.W-p.t/2+dy,(g.saw?ft+fs*1.2:fb-fs*1.2)+dz,L('Freiwange','Outer stringer'));
+  if(p.rail==='free')lab((g.yr0+g.yr1)/2+dy,g.zrt(xm)+dz+fs*1.1,L('Handlauf','Handrail'));
+  if(state.theta<35)lab(p.t+g.c/2,zi+fs*.9,L('Stufe','Tread'));
+  $('sec-note').textContent=g.saw
+    ?L(`Gestrichelt: ausgeklappte Lage${g.ax?', Knaggen vor und hinter dem Schnitt':''}. Grün: Bahn des freien Drehpunkts. Wandseite dreht auf der Wandwange, Freiseite unter der Freiwange. Geklappt liegen Wangen und Stufen in einer Ebene, ${mm(p.t)} mm tief.`,
+       `Dashed: unfolded position${g.ax?', lugs in front of and behind the section':''}. Green: path of the outer pivot. The wall side turns on top of the wall stringer, the outer side under the outer stringer. Folded, stringers and treads lie in one plane, ${mm(p.t)} mm deep.`)
+    :L('Gestrichelt: ausgeklappte Lage. Grün: Bandachsen und Bahn der Freiwange.','Dashed: unfolded position. Green: hinge axes and path of the outer stringer.');
+  const dimH=(y0,y1,z,off,txt)=>{const a=T(y0,z),b=T(y1,z);a[0]<b[0]?K.dim(a,b,off,txt):K.dim(b,a,off,txt);};
+  dimH(0,p.W,Math.min(wb,fb)-fs*.4,-fs*2.6,`${L('Breite','Width')} ${mm(p.W)}`);
+  dimH(0,g.depthFold,zTopSheet-fs*1.4,0.001,`${L('geklappt','folded')} ${mm(g.depthFold)}`);
+}
+
+/* ---------- Ansicht geklappt (Blick auf die Wand) ---------- */
+function renderFold(){
+  const g=G,p=g.p,svg=$('fold-v'),dz=g.delta(Math.PI/2)[1],E=g.E;
+  const items=[];let zTop=p.H;
+  const add=(poly,cls,lay)=>{items.push({poly,cls,lay});poly.forEach(q=>{zTop=Math.max(zTop,q[1]);});};
+  g.blocks.forEach(b=>add(b.poly,g.saw?'stringer-solid':'behind',0));
+  if(p.rail==='wall'){add(g.railPoly,'rail',1);g.brackets.forEach(x=>add(rect(x-12,x+12,g.zpt(x)-58,g.zpt(x)),'bracket',1));}
+  g.treads.forEach(tr=>{const P=g.pwOf(tr),zz=y=>P[1]+(y-P[0]);
+    add(rect(tr.x0,tr.x1,zz(p.t+2),zz(p.t+2+g.lt)),'tread',2);
+    if(g.ax){const xa=tr.x0+g.lug+3,xb=Math.min(tr.x1o-g.lug,tr.x1)-3;add(rect(xa,xb,zz(p.t-2*E),zz(p.t+2)),'tread',2);add(rect(xa,xb,zz(p.t+2+g.lt),zz(p.W-p.t+2*E)),'tread',2);}});
+  g.fBlocks.forEach(b=>add(b.poly.map(q=>[q[0],q[1]+dz]),'stringer-solid',3));
+  if(p.rail==='free'){g.posts.forEach(x=>add(g.postPoly(x).map(q=>[q[0],q[1]+dz]),'post',4));add(g.railPoly.map(q=>[q[0],q[1]+dz]),'rail',5);}
+  const minx=Math.min(-g.a,g.xMin)-350,maxx=Math.max(g.xMax,g.L)+950,minz=-430,maxz=zTop+260,fs=(maxx-minx)*.0175;
+  const K=sheet(svg,minx,maxx,minz,maxz,fs),H=K.hatch('hf');
+  svg.setAttribute('aria-label',L('Ansicht der geklappten Stiege','Elevation of the folded stair'));
+  K.poly(rect(minx,maxx,-110,0),'cut',{fill:H});K.line([minx,0],[maxx,0],'edge');
+  K.poly(rect(g.L,maxx,p.H-p.slab,p.H),'cut',{fill:H});K.pline([[maxx,p.H-p.slab],[g.L,p.H-p.slab],[g.L,p.H],[maxx,p.H]],'edge');
+  items.sort((a,b)=>a.lay-b.lay).forEach(it=>K.poly(it.poly,it.cls));
+  if(g.ax)g.treads.forEach(tr=>{const P=g.pwOf(tr);K.line([tr.x0,P[1]],[tr.x1o,P[1]],'axle');const Q=g.pfOf(tr);K.line([tr.x0,Q[1]+dz],[tr.x1o,Q[1]+dz],'axle');});
+  if(g.mod){const jl=(tabs,z0)=>tabs.forEach(tb=>K.pline([[tb.x,tb.lo+z0],...tb.pts.map(q=>[q[0],q[1]+z0]),[tb.x,tb.hi+z0]],'joint'));
+    jl(g.fTabs,dz);blockLabels(K,g,g.fBlocks.map(b=>({poly:b.poly.map(q=>[q[0],q[1]+dz])})),'F',0);
+    if(g.saw){jl(g.tabs,0);blockLabels(K,g,g.blocks,'W',0);}}
+  const xs=items.flatMap(it=>it.poly.map(q=>q[0])),x0=Math.min(...xs),x1=Math.max(...xs);
+  K.dim([x0,0],[x1,0],-(110+fs*1.7),`${L('Länge gesamt','Overall length')} ${mm(x1-x0)}`);
+  K.dim([x1+300,0],[x1+300,zTop],-0.001,`${L('Höhe geklappt','Folded height')} ${mm(zTop)}`);
+  if(zTop>p.H+5)K.dim([g.L+80,p.H],[g.L+80,zTop],fs*1.2,`+${mm(zTop-p.H)}`);
+  K.text([minx+fs*1.6,fs*.9],'±0',{k:.85,cls:'muted',anchor:'start'});
+  K.text([maxx-fs*.6,p.H+fs*.9],`+${mm(p.H)}`,{k:.85,cls:'muted',anchor:'end'});
+  $('fold-cap').textContent=L(`Tiefe an der Wand ${mm(g.depthFold)} mm`,`Depth at the wall ${mm(g.depthFold)} mm`);
+  const up=mm(Math.max(0,zTop-p.H));
+  $('fold-note').textContent=g.saw
+    ?L(`Blick auf die Wand, Stiege geklappt. Wandwange, Stufen und Freiwange liegen in einer Ebene wie aus einer Platte geschnitten, ${mm(p.t)} mm tief${p.rail==='free'?`, mit Pfosten ${mm(g.depthFold)} mm`:''}. Die Freiwange liegt ${mm(g.lift)} mm höher als ausgeklappt. Über FFB oben ragt die Stiege ${up} mm in die Deckenöffnung.`,
+       `Looking at the wall, stair folded. Wall stringer, treads and outer stringer lie in one plane as if cut from one sheet, ${mm(p.t)} mm deep${p.rail==='free'?`, ${mm(g.depthFold)} mm with posts`:''}. The outer stringer sits ${mm(g.lift)} mm higher than unfolded. The stair rises ${up} mm above the upper floor into the opening.`)
+    :L(`Blick auf die Wand, Stiege geklappt. Die Freiwange liegt ${mm(g.lift)} mm höher und ${mm(g.shift)} mm näher an der Wand, die Stufen stehen lotrecht dahinter. Über FFB oben ragt die Stiege ${up} mm in die Deckenöffnung.`,
+       `Looking at the wall, stair folded. The outer stringer sits ${mm(g.lift)} mm higher and ${mm(g.shift)} mm closer to the wall, the treads stand plumb behind it. The stair rises ${up} mm above the upper floor into the opening.`);
+  G.zFoldTop=zTop;
+}
+
+/* ---------- Hebekraft ---------- */
+function niceStep(r){const p=Math.pow(10,Math.floor(Math.log10(r))),f=r/p;return(f<=1?1:f<=2?2:f<=5?5:10)*p;}
+function renderForce(){
+  const g=G,svg=$('force');svg.textContent='';svg.setAttribute('aria-label',L('Hebekraft über dem Klappwinkel','Lifting force over the fold angle'));
+  const Wv=900,Hv=250,ml=66,mr=20,mt=34,mb=34;svg.setAttribute('viewBox',`0 0 ${Wv} ${Hv}`);
+  const ks=[...Array(91).keys()],no=ks.map(k=>g.handNo(k*D2R)),gs=g.gas?ks.map(k=>g.handGas(k*D2R)):null;
+  let hi=Math.max(...no,...(gs||[])),lo=Math.min(0,...no,...(gs||[0]));
+  const st=niceStep(Math.max(1,(hi-lo)/4));hi=Math.ceil(hi/st)*st;lo=Math.floor(lo/st)*st;if(hi<=lo)hi=lo+st;
+  const X=k=>ml+(Wv-ml-mr)*k/90,Y=v=>mt+(Hv-mt-mb)*(hi-v)/(hi-lo);
+  for(let v=lo;v<=hi+1e-6;v+=st){el('line',{x1:ml,x2:Wv-mr,y1:Y(v),y2:Y(v),class:Math.abs(v)<1e-6?'zero':'grid'},svg);
+    const t=el('text',{x:ml-8,y:Y(v),'text-anchor':'end','dominant-baseline':'middle'},svg);t.textContent=`${mm(v)} N`;}
+  for(let k=0;k<=90;k+=15){const t=el('text',{x:X(k),y:Hv-mb+20,'text-anchor':'middle'},svg);t.textContent=k+'°';}
+  const path=arr=>arr.map((v,k)=>(k?'L':'M')+X(k).toFixed(1)+' '+Y(v).toFixed(1)).join('');
+  el('path',{d:path(no),class:g.gas?'no':'gs'},svg);if(gs)el('path',{d:path(gs),class:'gs'},svg);
+  const th=state.theta;el('line',{x1:X(th),x2:X(th),y1:mt,y2:Hv-mb,class:'cur'},svg);
+  el('circle',{cx:X(th),cy:Y(g.handNo(th*D2R)),r:4.5,class:g.gas?'dno':'dgs'},svg);
+  if(gs)el('circle',{cx:X(th),cy:Y(g.handGas(th*D2R)),r:4.5,class:'dgs'},svg);
+  const lg=(x,cls,txt)=>{el('line',{x1:x,x2:x+26,y1:14,y2:14,class:cls},svg);const t=el('text',{x:x+32,y:14,'dominant-baseline':'middle'},svg);t.textContent=txt;};
+  lg(ml,g.gas?'no':'gs',L('ohne Hebehilfe','without lift assist'));if(gs)lg(ml+210,'gs',L(`mit ${g.slots.length} Gasdruckfedern à ${mm(g.P1)} N`,`with ${g.slots.length} gas springs of ${mm(g.P1)} N`));
+  $('force-cap').textContent=L(`bei ${Math.round(th)}°: ${mm(g.gas?g.handGas(th*D2R):g.handNo(th*D2R))} N`,`at ${Math.round(th)}°: ${mm(g.gas?g.handGas(th*D2R):g.handNo(th*D2R))} N`);
+  $('force-note').textContent=L(`Kraft an der Freiwange in Bewegungsrichtung, über dem Klappwinkel. Bewegtes Gewicht: Freiwange${g.p.rail==='free'?' mit Pfosten und Handlauf':''} ${mm(g.mFree)} kg, Stufen ${mm(g.mTreads)} kg (Holzdichte ${mm(g.p.rho)} kg/m³). Negative Werte: die Stiege drückt von selbst nach oben.`,
+       `Force at the outer stringer in the direction of travel, over the fold angle. Moving weight: outer stringer${g.p.rail==='free'?' with posts and handrail':''} ${mm(g.mFree)} kg, treads ${mm(g.mTreads)} kg (timber density ${mm(g.p.rho)} kg/m³). Negative values: the stair pushes itself upward.`);
+}
+
+/* ---------- Zuschnitt ---------- */
+function cardMaker(wrap){return(pos,title,qty,wide)=>{const a=document.createElement('article');a.className='card'+(wide?' wide':'');
+  a.innerHTML=`<header><span class="pos">${pos}</span><h3></h3><span class="qty">${qty} ${STK()}</span></header>`;a.querySelector('h3').textContent=title;
+  const svg=el('svg',{class:'sv',role:'img','aria-label':L('Zuschnitt ','Cutting ')+title},a);const notes=document.createElement('div');notes.className='notes';a.appendChild(notes);wrap.appendChild(a);return{svg,notes};};}
+function ranges(ids){const o=[];let a=ids[0],b=ids[0];for(let i=1;i<=ids.length;i++){if(ids[i]===b+1){b=ids[i];continue;}o.push(a===b?`${a}`:`${a}–${b}`);a=b=ids[i];}return o.join(', ');}
+function makeSU(g,poly){const raw=poly.map(g.uv),umin=Math.min(...raw.map(r=>r[0])),umax=Math.max(...raw.map(r=>r[0])),vmin=Math.min(...raw.map(r=>r[1]));
+  const SU=q=>{const r=g.uv(q);return[r[0]-umin,r[1]-vmin];},pts=poly.map(SU);return{SU,Lb:umax-umin,Wd:Math.ceil(Math.max(...pts.map(q=>q[1]))-.01),pts};}
+function renderCuts(){
+  const g=G,p=g.p,A=d1(g.al/D2R),A90=d1(90-g.al/D2R),k=g.posts.length,E=g.E;
+  g.uv=q=>[q[0]*g.ca+q[1]*g.sa,-q[0]*g.sa+q[1]*g.ca];
+  const SW=makeSU(g,g.strPoly),SF=makeSU(g,g.fPoly);
+  Object.assign(g,{SUw:SW.SU,SUf:SF.SU,Lb:SW.Lb,Wd:SW.Wd,WdF:SF.Wd});
+  let Lr=0,LrEdge=0,RU=null;
+  if(g.railPoly){const rr=g.railPoly.map(g.uv),ru0=Math.min(...rr.map(r=>r[0])),rv0=Math.min(...rr.map(r=>r[1]));
+    RU=q=>{const r=g.uv(q);return[r[0]-ru0,r[1]-rv0];};Lr=Math.max(...rr.map(r=>r[0]))-ru0;LrEdge=(g.xr1-g.xr0)/g.ca;}
+  const D=g.a-p.f,postRaw=p.rail==='free'?g.Lp+p.pw*g.ta:0;
+  const anchors=Math.ceil(SW.Lb/600)+1;
+  const NS_=g.slots.length,D2_=g.a-g.sw,hl2=D2_-2*p.be;
+  const blen=(b,S_)=>{const u=b.poly.map(S_.SU).map(q=>q[0]);return Math.max(...u)-Math.min(...u);};
+  const maxW=g.mod?Math.max(...g.blocks.map(b=>blen(b,SW))):SW.Lb,maxF=g.mod?Math.max(...g.fBlocks.map(b=>blen(b,SF))):SF.Lb;
+  g.maxBlk=Math.max(maxW,maxF);
+  const nb=g.blocks.length,tLen=g.lt+(g.ax?4*E+4:0);
+  const sawNote=g.saw?L(`Ausschnitte: Auftritt ${d1(g.a)}, Steigung ${d1(g.s)}. `,`Notches: going ${d1(g.a)}, rise ${d1(g.s)}. `):'';
+  const strRow=(pos,name,S_,mx)=>g.mod
+    ?`<tr><td class="n">${pos}</td><td>${name}</td><td class="n">${nb}</td><td class="n">≤ ${mm(mx)}</td><td class="n">${mm(S_.Wd)}</td><td class="n">${mm(p.t)}</td><td>${L(`${nb} Blöcke, Teilung alle ${p.kb} Stufen (siehe Blöcke)`,`${nb} blocks, split every ${p.kb} steps (see Blocks)`)}</td></tr>`
+    :`<tr><td class="n">${pos}</td><td>${name}</td><td class="n">1</td><td class="n">${mm(S_.Lb)}</td><td class="n">${mm(S_.Wd)}</td><td class="n">${mm(p.t)}</td><td>${sawNote}${L(`waagrechte Schnitte ∠ ${A}°, lotrechte Schnitte ∠ ${A90}°`,`level cuts ∠ ${A}°, plumb cuts ∠ ${A90}°`)}</td></tr>`;
+  const hw=(pos,name,qty,note)=>`<tr><td class="n">${pos}</td><td>${name}</td><td class="n">${qty}</td><td colspan="3"></td><td>${note}</td></tr>`;
+  const part=(pos,name,qty,l,w,t,note)=>`<tr><td class="n">${pos}</td><td>${name}</td><td class="n">${qty}</td><td class="n">${mm(l)}</td><td class="n">${mm(w)}</td><td class="n">${mm(t)}</td><td>${note}</td></tr>`;
+  const tNote=g.ax?L(`beidseitig Zapfen ${mm(g.D-2*g.lug-6)} × ${2*E} mm, Enden rund R ${E}`,`tenons both ends ${mm(g.D-2*g.lug-6)} × ${2*E} mm, ends rounded R ${E}`):g.saw?L('aus derselben Platte wie die Wangen','from the same sheet as the stringers'):L('rechtwinkelig','square');
+  let rows=strRow(1,L('Wange Wandseite','Wall stringer'),SW,maxW)+strRow(2,L('Wange Freiseite','Outer stringer'),SF,maxF);
+  rows+=part(3,L('Stufe','Tread'),g.n-1-NS_,tLen,D,p.d,tNote);
+  if(NS_)rows+=part('3a',L('Stufe mit Federfach','Tread with spring bay'),NS_,tLen,D2_,p.d,L(`Stufe ${g.slots.join(', ')}, sonst wie Pos. 3`,`tread ${g.slots.join(', ')}, otherwise as item 3`));
+  if(p.rail!=='off')rows+=part(4,L('Handlauf','Handrail'),1,Lr,p.hh,p.hw,L(`beide Enden lotrecht ∠ ${A90}°`,`both ends plumb ∠ ${A90}°`));
+  if(p.rail==='free')rows+=part(5,L('Pfosten','Post'),k,postRaw,p.pw,p.pp,L(`beide Enden parallel ∠ ${A90}°`,`both ends parallel ∠ ${A90}°`));
+  const plates=g.mod&&p.joint==='butt'?[...platesFor(g,false),...platesFor(g,true)].filter(q=>q.ok):[];
+  if(plates.length){const hs=plates.map(q=>q.z1-q.z0);rows+=part(6,L('Lasche (Multiplex)','Splice plate (plywood)'),plates.length,plates[0].x1-plates[0].x0,Math.max(...hs),18,L(`Höhe ${mm(Math.min(...hs))}–${mm(Math.max(...hs))} mm je nach Stoß`,`height ${mm(Math.min(...hs))}–${mm(Math.max(...hs))} mm depending on the joint`));}
+  if(!g.ax){rows+=hw('B1',L(`Stangenscharnier (Klavierband) ${mm(g.hl)} mm, Lappen ${mm(p.bl)} mm`,`Piano hinge ${mm(g.hl)} mm, leaf ${mm(p.bl)} mm`),2*(g.n-1-NS_),g.saw?L('je Stufe 1 × auf der Wandwange, 1 × unter der Freiwange','per tread 1 × on the wall stringer, 1 × under the outer stringer'):L('je Stufe 1 × oben Wandseite, 1 × unten Freiseite','per tread 1 × top wall side, 1 × bottom outer side'));
+    if(NS_)rows+=hw('B1a',L(`Stangenscharnier ${mm(hl2)} mm, Lappen ${mm(p.bl)} mm`,`Piano hinge ${mm(hl2)} mm, leaf ${mm(p.bl)} mm`),2*NS_,L('Stufen mit Federfach','treads with spring bay'));}
+  else rows+=hw('B7',L(`Achse Rundstahl Ø ${mm(p.dA)} × ${mm(D+6)} mm`,`Axle, round steel Ø ${mm(p.dA)} × ${mm(D+6)} mm`),2*(g.n-1),L('je Stufe 2, verzinkt, beidseitig Sicherungsring','2 per tread, galvanised, retaining ring both ends'));
+  if(p.rail==='free')rows+=hw('B2',L('Schlossschraube M10 mit Scheibe','Carriage bolt M10 with washer'),2*k,L('Pfosten an Freiwange','posts to outer stringer'));
+  if(p.rail==='wall')rows+=hw('B8',L('Handlaufhalter','Handrail bracket'),g.brackets.length,L(`Abstand ≤ ${mm(p.bs)} mm, in die Wand dübeln`,`spacing ≤ ${mm(p.bs)} mm, anchored to the wall`));
+  rows+=hw('B3',L('Schwerlastanker Wandwange','Heavy-duty anchor, wall stringer'),anchors,L('Abstand ≤ 600 mm, Untergrund prüfen','spacing ≤ 600 mm, check the wall'));
+  rows+=hw('B4',L('Verriegelung offen / geklappt','Lock open / folded'),1,g.gas?L('Riegel','bolt'):L('Riegel oder Gasdruckfeder mit Arretierung','bolt or locking gas spring'));
+  if(g.mod)rows+=hw('B9',p.joint==='butt'?L('Schrauben 4 × 30 + Leim für Laschen','Screws 4 × 30 + glue for splice plates'):L('Stoß verleimen + 2 Schrauben 5 × 50','Glue joint + 2 screws 5 × 50'),p.joint==='butt'?plates.length*8:g.splits.length*2,p.joint==='butt'?L('8 Schrauben je Lasche','8 screws per plate'):L('je Stoß, Schrauben quer durch den Zapfen','per joint, screws across the tab'));
+  if(g.gas){rows+=hw('B5',L(`Gasdruckfeder P1 ≈ ${mm(g.P1)} N, Hub ≥ ${mm(g.stroke)} mm, Einbaulänge ${mm(g.L0)}–${mm(g.L90)} mm`,`Gas spring P1 ≈ ${mm(g.P1)} N, stroke ≥ ${mm(g.stroke)} mm, length ${mm(g.L0)}–${mm(g.L90)} mm`),NS_,L('Zylinder an Wandwange, Kolbenstange an Freiwange','cylinder on wall stringer, rod on outer stringer'));
+    rows+=hw('B6',L('Kugelzapfen M8 mit Montagewinkel','Ball stud M8 with bracket'),2*NS_,L('Punkte F auf Pos. 1 und 2','points F on items 1 and 2'));}
+  $('cutlist').innerHTML=`<thead><tr><th>Pos</th><th>${L('Bauteil','Part')}</th><th>${STK()}</th><th>${L('Länge','Length')}</th><th>${L('Breite','Width')}</th><th>${L('Dicke','Thick.')}</th><th>${L('Zuschnitt','Cutting')}</th></tr></thead><tbody>${rows}</tbody>`;
+
+  const wrap=$('cuts');wrap.innerHTML='';const card=cardMaker(wrap);
+
+  // Wangen
+  [[false,SW,g.blocks,g.strPoly],[true,SF,g.fBlocks,g.fPoly]].forEach(([free,S_,blocks,poly],idx)=>{
+    const{SU,Lb,Wd,pts}=S_;
+    const c=card(idx+1,free?L('Wange Freiseite','Outer stringer'):L('Wange Wandseite','Wall stringer'),1,true);
+    if(g.mod)c.svg.closest('article').querySelector('.qty').textContent=`${nb} ${L('Blöcke','blocks')}`;
+    const fs=Lb*.016,K=sheet(c.svg,-fs*4,Lb+fs*3,-fs*4.6,Wd+fs*3.9,fs);
+    K.poly(rect(0,Lb,0,Wd),'blank');
+    if(g.mod){blocks.forEach(b=>K.poly(b.poly.map(SU),'piece'));blocks.forEach((b,i)=>{const cc=SU(centroid(b.poly));K.text([cc[0],Math.min(Wd*.35,cc[1])],`${free?'F':'W'}${i+1}`,{k:.8,cls:'blklbl'});});
+      if(p.joint==='butt')platesFor(g,free).forEach(pl=>{if(pl.ok)K.poly(rect(pl.x0,pl.x1,pl.z0,pl.z1).map(SU),'postfoot');});}
+    else K.poly(pts,'piece');
+    let HP=[];
+    if(!g.ax){HP=g.treads.map(tr=>{const z=g.hingeZ(tr,free),xa=tr.x0+p.be,xb=tr.x1-p.be,z2=free?z+p.bl:z-p.bl;
+      K.poly([[xa,z],[xb,z],[xb,z2],[xa,z2]].map(SU),'leaf');const a=SU([xa,z]),b=SU([xb,z]);K.line(a,b,'hinge');return{i:tr.i,a,b};});}
+    else g.treads.forEach(tr=>{const z=g.axleZ(tr,free);K.line(SU([tr.x0,z]),SU([tr.x1o,z]),'axle');});
+    if(free&&p.rail==='free')g.posts.forEach(x=>{K.poly([[x,g.zpb(x)],[x+p.pw,g.zpb(x+p.pw)],[x+p.pw,g.fTopAt(x+p.pw)],[x,g.fTopAt(x)]].map(SU),'postfoot');
+      const xc=x+p.pw/2;[.3,.72].forEach(f=>K.circle(SU([xc,g.zpb(xc)+(g.fTopAt(xc)-g.zpb(xc))*f]),6,'bolt'));});
+    if(!g.mod&&pts.length<=14){const cu=pts.reduce((s_,q)=>s_+q[0],0)/pts.length,cv_=Wd/2;
+      pts.forEach((q,i)=>{const dx=q[0]-cu,dy=(q[1]-cv_)*6,l=Math.hypot(dx,dy)||1;K.text([q[0]+dx/l*fs*.95,q[1]+dy/l*fs*.95],LBL(i),{k:.85,cls:'vx'});});}
+    K.dim([0,0],[Lb,0],-fs*2.5,mm(Lb));K.dim([0,0],[0,Wd],fs*1.7,mm(Wd));
+    if(!g.saw&&!g.mod)K.cutAngles(pts,Wd);
+    const ordZ=Wd+fs*.9;
+    const ordPt=(q,start)=>{K.line([q[0],q[1]],[q[0],ordZ],'ordl');K.text([q[0],ordZ+fs*.25],mm(q[0]),{k:.68,anchor:'start',rot:-90,cls:'ord'+(start?'':' end')});};
+    K.text([0,ordZ+fs*.25],'0',{k:.68,anchor:'start',rot:-90,cls:'ord'});K.line([0,Wd],[0,ordZ],'ordl');
+    if(!g.ax)HP.forEach(h=>{ordPt(h.a,true);ordPt(h.b,false);});
+    else g.treads.forEach(tr=>ordPt(SU([tr.x0,g.axleZ(tr,free)]),true));
+    if(!g.ax){const h1=HP[0];K.dim([h1.a[0],0],h1.a,-fs*1.0,mm(h1.a[1]));K.dim([h1.b[0],0],h1.b,-fs*1.0,mm(h1.b[1]));}
+    let gasLi='';
+    if(g.gas){const fp=g.slots.map(i=>{const sp=g.springAt(i),q=SU([sp.xs,free?sp.zm:sp.za]);K.circle(q,9,'gaspt');K.text([q[0],q[1]-fs*.9],'F',{k:.7,cls:'vx'});return q;});
+      gasLi=`<li>${L(`Federpunkte F (Kugelzapfen M8, Innenseite, ${free?'Kolbenstange':'Zylinder'})`,`Spring points F (ball stud M8, inner face, ${free?'rod':'cylinder'})`)}: ${fp.map(q=>`U ${mm(q[0])} / V ${mm(q[1])}`).join(' · ')}.</li>`;}
+    const edges=[];
+    if(!g.saw&&!g.mod){const wp=poly;
+      for(let i=0;i<wp.length;i++){const j=(i+1)%wp.length,a=wp[i],b=wp[j],len=Math.hypot(pts[j][0]-pts[i][0],pts[j][1]-pts[i][1]);let name=null;
+        if(Math.abs(a[1]-b[1])<.01)name=a[1]<1?L(`Bodenschnitt waagrecht, ∠ ${A}°`,`floor cut, level, ∠ ${A}°`):Math.abs(a[1]-p.H)<1&&g.xE>g.L+1&&Math.min(a[0],b[0])>=g.L-1?L(`Auflager auf der Decke, waagrecht, ∠ ${A}°`,`bearing on the upper floor, level, ∠ ${A}°`):L(`Kopfschnitt waagrecht, ∠ ${A}°`,`head cut, level, ∠ ${A}°`);
+        else if(Math.abs(a[0]-b[0])<.01)name=a[0]<0?L(`Stirnschnitt lotrecht, ∠ ${A90}°`,`front cut, plumb, ∠ ${A90}°`):Math.abs(a[0]-g.L)<1&&g.xE>g.L+1?L(`Anschlag Deckenkante, lotrecht, ∠ ${A90}°`,`slab edge stop, plumb, ∠ ${A90}°`):a[0]>g.L-1&&g.xE<=g.L+1?L(`Deckenanschluss lotrecht, ∠ ${A90}°`,`slab joint, plumb, ∠ ${A90}°`):L(`Endschnitt lotrecht, ∠ ${A90}°`,`end cut, plumb, ∠ ${A90}°`);
+        else{const ang=Math.abs(Math.atan2(pts[j][1]-pts[i][1],pts[j][0]-pts[i][0])*180/Math.PI);if(Math.abs(ang-90)<.6)name=L('rechtwinkelig zur Wange','square to the stringer');}
+        if(name)edges.push(`<li><b>${LBL(i)}–${LBL(j)}</b> ${name}, ${mm(len)} mm</li>`);}}
+    const vtab=!g.mod?`<div class="vx-wrap"><table class="vx-tbl"><thead><tr><th>${L('Punkt','Point')}</th><th>U</th><th>V</th></tr></thead><tbody>${pts.map((q,i)=>`<tr><td class="mono">${LBL(i)}</td><td class="n">${mm(q[0])}</td><td class="n">${mm(q[1])}</td></tr>`).join('')}</tbody></table></div>`:'';
+    const tabs=free?g.fTabs:g.tabs;
+    const splitLi=g.mod?`<li>${L('Teilungen (lotrecht), U unten / oben','Splits (plumb), U bottom / top')}: ${tabs.map(tb=>`${mm(SU([tb.x,tb.lo])[0])} / ${mm(SU([tb.x,tb.hi])[0])}`).join(' · ')}.${p.joint==='butt'?L(' Laschen strichliert.',' Splice plates dashed.'):''}</li>`:'';
+    let li='';
+    if(g.ax){
+      li+=`<li>${free?L(`Knaggen hängen vorne und hinten je Stufe ${2*E} mm unter den Ausschnitt. Achsbohrung Ø ${mm(p.dA+.5)} längs durch beide Knaggen (gestrichelt), Mitte ${E} mm unter dem Ausschnitt und ${E} mm hinter der Innenseite.`,`Lugs hang ${2*E} mm below the notch at the front and back of each step. Axle hole Ø ${mm(p.dA+.5)} lengthwise through both lugs (dashed), centre ${E} mm below the notch and ${E} mm in from the inner face.`)
+        :L(`Knaggen ragen vorne und hinten je Stufe ${2*E} mm über den Ausschnitt. Achsbohrung Ø ${mm(p.dA+.5)} längs durch beide Knaggen (gestrichelt), Mitte ${E} mm über dem Ausschnitt und ${E} mm vor der Innenseite.`,`Lugs rise ${2*E} mm above the notch at the front and back of each step. Axle hole Ø ${mm(p.dA+.5)} lengthwise through both lugs (dashed), centre ${E} mm above the notch and ${E} mm in from the inner face.`)} ${L(`Knaggen je ${g.lug} mm lang.`,`Lugs ${g.lug} mm long each.`)}</li>`;
+      li+=`<li>${L('Zahlen über der Wange: U der vorderen Knaggenkante je Stufe.','Numbers above the stringer: U of the front lug edge per step.')}</li>`;
+    }else{const h1=HP[0],h2=HP[1];
+      li+=`<li>${g.saw?(free?L(`Bänder <b>unter</b> der Freiwange: Bandachse (grüne Linie) = Unterkante des Ausschnitts = Oberkante der Stufe. Ein Lappen ${mm(p.bl)} mm nach oben an der Innenseite, der andere liegt auf der Stufe.`,`Hinges <b>under</b> the outer stringer: hinge axis (green line) = bottom edge of the notch = top of the tread. One leaf ${mm(p.bl)} mm upward on the inner face, the other lies on the tread.`)
+          :L(`Bänder <b>auf</b> der Wandwange: Bandachse (grüne Linie) = Oberkante des Ausschnitts = Unterkante der Stufe. Ein Lappen ${mm(p.bl)} mm nach unten an der Innenseite, der andere unter der Stufe. Geklappt liegen beide Lappen flach in der Ebene.`,`Hinges <b>on top of</b> the wall stringer: hinge axis (green line) = top edge of the notch = underside of the tread. One leaf ${mm(p.bl)} mm downward on the inner face, the other under the tread. Folded, both leaves lie flat in one plane.`))
+        :L(`Scharniere an der <b>Innenseite</b>: Bandachse (grüne Linie) = ${free?'Unterkante':'Oberkante'} der Stufe, waagrecht, ∠ ${A}° zur Längskante. Lappen (grüne Fläche) ${mm(p.bl)} mm ${free?'nach oben':'nach unten'}.`,`Hinges on the <b>inner face</b>: hinge axis (green line) = ${free?'bottom':'top'} edge of the tread, level, ∠ ${A}° to the long edge. Leaf (green area) ${mm(p.bl)} mm ${free?'upward':'downward'}.`)}</li>`;
+      li+=`<li>${L(`Länge je Band ${mm(g.hl)} mm, ${mm(p.be)} mm von Stufenvorder- und Hinterkante. Achse am Bandanfang V ${mm(h1.a[1])}, am Bandende V ${mm(h1.b[1])}.`,`Each hinge ${mm(g.hl)} mm long, ${mm(p.be)} mm from tread front and back. Axis at hinge start V ${mm(h1.a[1])}, at hinge end V ${mm(h1.b[1])}.`)}</li>`;
+      li+=`<li>${L(`Zahlen über der Wange: U ab linkem Rohteilende, <b>dunkel</b> = Bandanfang, <b>grau</b> = Bandende.${h2?` Teilung von Bandanfang zu Bandanfang ${d1(Math.hypot(g.a,g.s))} mm.`:''}`,`Numbers above the stringer: U from the left end of the blank, <b>dark</b> = hinge start, <b>grey</b> = hinge end.${h2?` Pitch from hinge start to hinge start ${d1(Math.hypot(g.a,g.s))} mm.`:''}`)}</li>`;
+    }
+    if(free&&p.rail==='free')li+=`<li>${L(`${k} Pfosten außen (strichliert), je 2 Bohrungen Ø 11 für M10, Pfostenteilung waagrecht ${mm(g.postSpacing)} mm.`,`${k} posts outside (dashed), 2 holes Ø 11 each for M10, horizontal post spacing ${mm(g.postSpacing)} mm.`)}</li>`;
+    if(free&&!g.saw)li+=`<li>${L('Spiegelbildlich zu Pos. 1 anreißen: Bänder auf der zur Wand gewandten Seite.','Mark out as a mirror image of item 1: hinges on the side facing the wall.')}</li>`;
+    if(free&&g.saw)li+=`<li>${L(`Die Freiwange liegt über den Stufen und steht unten mit einem ${mm(Math.max(20,p.oB))} mm langen Fuß am Boden.`,`The outer stringer sits above the treads and stands on the floor with a ${mm(Math.max(20,p.oB))} mm foot at the bottom.`)}</li>`;
+    if(!free)li+=`<li>${L(`Mit ${anchors} Schwerlastankern an der Wand befestigen, Wange bleibt beim Klappen fest.`,`Fix to the wall with ${anchors} heavy-duty anchors; the stringer stays put when folding.`)}${p.endT==='rest'?L(` Auflager auf der Decke ${mm(p.oT)} mm, dort zusätzlich verschrauben.`,` Bearing on the upper floor ${mm(p.oT)} mm, screw it down there as well.`):''}</li>`;
+    c.notes.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px 28px">${vtab}<ul style="flex:1 1 320px">${edges.join('')}${splitLi}${gasLi}${li}</ul></div>`;
+  });
+
+  // Stufe
+  {const c=card(3,L('Stufe','Tread'),g.n-1,false),u0=g.ax?-(2*E+2):0,u1=g.lt+(g.ax?2*E+2:0),fs=Math.max(u1-u0,D)*.04;
+    const K=sheet(c.svg,u0-fs*4,u1+fs*4.6,-fs*3.6,D+fs*2.4,fs);
+    K.poly(rect(0,g.lt,0,D),'piece');
+    if(g.ax){K.poly(rect(u0,0,g.lug+3,D-g.lug-3),'piece');K.poly(rect(g.lt,u1,g.lug+3,D-g.lug-3),'piece');
+      K.line([-(E+2),-fs*.4],[-(E+2),D+fs*.4],'axle');K.line([g.lt+E+2,-fs*.4],[g.lt+E+2,D+fs*.4],'axle');
+      K.dim([u0,D-g.lug-3],[0,D-g.lug-3],fs*1.2,mm(2*E+2));K.dim([u0,g.lug+3],[u0,D-g.lug-3],fs*1.4,mm(g.D-2*g.lug-6));}
+    else{K.line([0,p.be],[0,D-p.be],'hinge');K.line([g.lt,p.be],[g.lt,D-p.be],'hinge');
+      K.dim([g.lt,0],[g.lt,p.be],-fs*1.4,mm(p.be));K.dim([g.lt,p.be],[g.lt,D-p.be],-fs*2.9,mm(g.hl));}
+    K.text([g.lt*.5,D*.5],L('Draufsicht','Top view'),{k:.85,cls:'muted'});
+    const lw=g.ax?L('Zapfen unten · Wandseite','tenon at bottom · wall side'):g.saw?L('Band unten · Wandseite','hinge below · wall side'):L('Band oben · Wandseite','hinge on top · wall side');
+    const lf=g.ax?L('Zapfen oben · Freiseite','tenon on top · outer side'):g.saw?L('Band oben · Freiseite','hinge on top · outer side'):L('Band unten · Freiseite','hinge below · outer side');
+    K.text([u0+fs*.5,D+fs*.9],lw,{k:.72,anchor:'start'});K.text([u1-fs*.5,D+fs*.9],lf,{k:.72,anchor:'end'});
+    K.dim([0,0],[g.lt,0],-fs*1.9,`${mm(g.lt)} · ${L('Vorderkante','front edge')}`);K.dim([u0,0],[u0,D],fs*(g.ax?2.8:1.6),mm(D));
+    const sl=g.gas?`<li>${L(`Stufe ${g.slots.join(', ')} ist ${mm(g.sw-p.f)} mm kürzer (Tiefe ${mm(D2_)} mm, Pos. 3a): dahinter liegt das Federfach.`,`Tread ${g.slots.join(', ')} is ${mm(g.sw-p.f)} mm shorter (depth ${mm(D2_)} mm, item 3a): the spring bay sits behind it.`)}</li>`:'';
+    c.notes.innerHTML=`<ul><li>${L(`Länge ${mm(g.lt)} = lichte Breite ${mm(g.c)} − 2 × 2 mm Spiel${g.ax?`, dazu beidseitig Zapfen, gesamt ${mm(tLen)}`:''}. Tiefe = Auftritt ${mm(g.a)} − Fuge ${mm(p.f)}.`,`Length ${mm(g.lt)} = clear width ${mm(g.c)} − 2 × 2 mm play${g.ax?`, plus tenons both ends, ${mm(tLen)} overall`:''}. Depth = going ${mm(g.a)} − gap ${mm(p.f)}.`)}</li>
+      ${g.saw?`<li>${L(`Aus derselben Platte wie die Wangen, ${mm(p.t)} mm dick. Geklappt füllt die Stufe den Ausschnitt zwischen den Wangen, alles liegt in einer Ebene.`,`From the same sheet as the stringers, ${mm(p.t)} mm thick. Folded, the tread fills the gap between the stringers and everything lies in one plane.`)}</li>`:''}
+      ${g.ax?`<li>${L(`Wandseite: Zapfen in der unteren Hälfte (${2*E} mm hoch), Freiseite: Zapfen in der oberen Hälfte. Enden rund mit R ${E}, Achsbohrung Ø ${mm(p.dA+.5)} in der Rundung (grau).`,`Wall side: tenon in the lower part (${2*E} mm high), outer side: tenon in the upper part. Ends rounded R ${E}, axle hole Ø ${mm(p.dA+.5)} in the rounding (grey).`)}</li>`
+        :g.saw?`<li>${L('Wandseite: Band an der Unterseite. Freiseite: Band an der Oberseite. Umgekehrt als bei geraden Wangen.','Wall side: hinge on the underside. Outer side: hinge on top. The opposite of straight stringers.')}</li>`
+        :`<li>${L('Wandseite: Band an der Oberseite. Freiseite: Band an der Unterseite. So legt sich die Stufe an die Wandwange und die Freiwange kommt daneben zu liegen.','Wall side: hinge on top. Outer side: hinge underneath. The tread then folds against the wall stringer and the outer stringer comes to rest beside it.')}</li>`}${sl}</ul>`;}
+
+  // Gelenk-Detail
+  if(!g.ax){const c=card('B1',L('Scharnier','Hinge'),2*(g.n-1),false),gap=D*.4,fs=(2*D+gap)*.028,o2=D+gap;
+    const K=sheet(c.svg,-fs*3.2,2*D+gap+fs*3.4,-fs*3.6,p.d+fs*4.4,fs);
+    [[0,false,L('Stirnseite Wandseite','End face, wall side')],[o2,true,L('Stirnseite Freiseite','End face, outer side')]].forEach(([ox,fr,title])=>{
+      K.poly(rect(ox,ox+D,0,p.d),'piece');
+      const atTop=g.saw?fr:!fr,za=atTop?p.d:0;
+      if(g.saw)K.poly(rect(ox+p.be,ox+D-p.be,atTop?p.d:-3,atTop?p.d+3:0),'leaf');
+      else{const z0=atTop?Math.max(0,p.d-p.bl):0,z1=atTop?p.d:Math.min(p.d,p.bl);K.poly(rect(ox+p.be,ox+D-p.be,z0,z1),'leaf');K.dim([ox+D,z0],[ox+D,z1],-fs*1.1,mm(z1-z0));}
+      K.line([ox+p.be,za],[ox+D-p.be,za],'hinge');
+      K.text([ox+D/2,p.d+fs*3.5],title,{k:.8});
+      K.dim([ox+p.be,0],[ox+D-p.be,0],-fs*1.5,mm(g.hl));K.dim([ox,p.d],[ox+p.be,p.d],fs*1.2,mm(p.be));});
+    K.dim([0,0],[0,p.d],fs*1.2,mm(p.d));
+    const tot=`${2*(g.n-1-NS_)} ${L('Stück à','pieces of')} ${mm(g.hl)} mm${NS_?L(` und ${2*NS_} Stück à ${mm(hl2)} mm`,` and ${2*NS_} pieces of ${mm(hl2)} mm`):''}, ${L('zusammen','in total')} ${d2((2*(g.n-1-NS_)*g.hl+2*NS_*hl2)/1000)} m. ${L('Lappenbreite','Leaf width')} ${mm(p.bl)} mm. ${L('Links liegt die Vorderkante.','The front edge is on the left.')}`;
+    c.notes.innerHTML=g.saw?`<ul><li>${tot}</li>
+      <li>${L('<b>Wandseite:</b> Bandrolle an der Unterkante der Stufe, auf der Oberkante des Ausschnitts. Ein Lappen unter der Stufe, einer innen an der Wandwange. Ausgeklappt steht das Band 90° offen, geklappt 180° flach.','<b>Wall side:</b> knuckle at the bottom edge of the tread, on the top edge of the notch. One leaf under the tread, one on the inner face of the wall stringer. Unfolded the hinge is open 90°, folded it lies flat at 180°.')}</li>
+      <li>${L('<b>Freiseite:</b> Bandrolle an der Oberkante der Stufe, an der Unterkante der Freiwange. Ein Lappen auf der Stufe, einer innen an der Freiwange.','<b>Outer side:</b> knuckle at the top edge of the tread, at the bottom edge of the outer stringer. One leaf on the tread, one on the inner face of the outer stringer.')}</li>
+      <li>${L('Montage: Wangen und Stufen geklappt flach auf den Boden legen, wie aus der Platte geschnitten, und die Bänder in dieser Lage anschlagen.','Assembly: lay stringers and treads flat on the floor in the folded layout, as cut from the sheet, and fit the hinges in that position.')}</li></ul>`
+      :`<ul><li>${tot}</li>
+      <li>${L('<b>Wandseite:</b> ein Lappen auf der Stufenstirn, einer auf der Innenseite der Wandwange. Bandrolle bündig mit der Stufenoberseite, beide Lappen zeigen nach unten.','<b>Wall side:</b> one leaf on the tread end, one on the inner face of the wall stringer. Knuckle flush with the top of the tread, both leaves point down.')}</li>
+      <li>${L('<b>Freiseite:</b> ein Lappen auf der Stufenstirn, einer auf der Freiwange. Bandrolle bündig mit der Stufenunterseite, beide Lappen zeigen nach oben.','<b>Outer side:</b> one leaf on the tread end, one on the outer stringer. Knuckle flush with the underside of the tread, both leaves point up.')}</li>
+      <li>${L(`Montage: zuerst alle Stufen an die Wandwange, dann die Freiwange mit Abstandsleisten (lichte Breite ${mm(g.c)} mm) anlegen und anschlagen.`,`Assembly: first hang all treads on the wall stringer, then set the outer stringer against spacer battens (clear width ${mm(g.c)} mm) and fix the hinges.`)}</li></ul>`;
+  }else{const c=card('B7',L('Achse, Knaggen und Zapfen','Axle, lugs and tenon'),2*(g.n-1),false);
+    const tt=p.t,dd=p.d,gapX=Math.max(140,tt*3),ox=tt+120+gapX,W2=ox+D,fs=W2*.026;
+    const K=sheet(c.svg,-fs*2.5,W2+fs*2.5,-80-fs*4.4,dd+fs*3.2,fs);
+    K.poly(rect(0,tt,-80,0),'stringer');K.poly(rect(0,tt,0,2*E),'behind');
+    K.poly(rect(tt+2,tt+120,0,dd),'piece');K.poly(tenonPts(tt+2,[tt-E,E],E,-1),'leaf');K.circle([tt-E,E],p.dA/2,'axlept');
+    K.dim([tt-E,dd],[tt,dd],fs*1.1,mm(E));K.dim([tt+120,0],[tt+120,2*E],-fs*1.1,mm(2*E));K.dim([0,-80],[tt,-80],-fs*1.0,mm(tt));
+    K.text([tt/2,-80-fs*3.3],L('Wandwange','wall stringer'),{k:.7,cls:'muted'});K.text([tt+80,dd*.7],L('Stufe','tread'),{k:.7,cls:'muted'});
+    K.poly(rect(ox,ox+D,0,dd),'piece');
+    K.poly(rect(ox,ox+g.lug,-30,2*E),'stringer');K.poly(rect(ox+D-g.lug,ox+D,-30,2*E),'stringer');
+    K.poly(rect(ox+g.lug+3,ox+D-g.lug-3,0,2*E),'leaf');K.line([ox-3,E],[ox+D+3,E],'axle');
+    K.dim([ox,dd],[ox+g.lug,dd],fs*1.1,mm(g.lug));K.dim([ox+g.lug+3,dd],[ox+D-g.lug-3,dd],fs*1.1,mm(g.D-2*g.lug-6));K.dim([ox,-30],[ox+D,-30],-fs*1.4,mm(D));
+    K.text([ox+D/2,dd*.72],L('Ansicht von der Wand','seen from the wall'),{k:.7,cls:'muted'});
+    c.notes.innerHTML=`<ul><li>${L(`Je Stufe zwei Achsen Ø ${mm(p.dA)} mm, ${mm(D+6)} mm lang: eine in der Wandwange, eine in der Freiwange. Gezeigt ist die Wandseite.`,`Two axles Ø ${mm(p.dA)} mm, ${mm(D+6)} mm long per tread: one in the wall stringer, one in the outer stringer. The wall side is shown.`)}</li>
+      <li>${L(`Wandseite: Zapfen (grün) in der unteren Stufenhälfte, Knaggen der Wandwange ragen ${2*E} mm über den Ausschnitt. Achsmitte ${E} mm über dem Ausschnitt und ${E} mm vor der Innenseite.`,`Wall side: tenon (green) in the lower part of the tread, the wall stringer's lugs rise ${2*E} mm above the notch. Axle centre ${E} mm above the notch and ${E} mm in from the inner face.`)}</li>
+      <li>${L(`Freiseite punktgespiegelt: Zapfen in der oberen Stufenhälfte, Knaggen hängen ${2*E} mm unter der Freiwange. So drehen die Stufen frei und liegen geklappt in der Ebene der Wangen.`,`Outer side mirrored through the centre: tenon in the upper part of the tread, lugs hang ${2*E} mm below the outer stringer. The treads then turn freely and lie in the stringer plane when folded.`)}</li>
+      <li>${L(`Zapfenenden rund mit R ${E}. Bohrungen Ø ${mm(p.dA+.5)} durch Knaggen und Zapfen gemeinsam bohren, Achse mit Sicherungsringen sichern.`,`Round the tenon ends to R ${E}. Drill the Ø ${mm(p.dA+.5)} holes through lugs and tenon together, secure the axle with retaining rings.`)}</li></ul>`;
+  }
+
+  // Gasdruckfeder
+  if(g.gas){const c=card('B5',L('Gasdruckfeder','Gas spring'),NS_,false),sp=g.springAt(1);
+    const zb=g.zbot(sp.xs)-sp.za,zt=g.topAt(sp.xs)-sp.za,fb=g.fBotAt(sp.xs)-sp.za,ft=g.fTopAt(sp.xs)-sp.za,v0=g.springVec(0),v9=g.springVec(Math.PI/2),[fy,fz]=g.delta(Math.PI/2);
+    const A_=[g.ys0,0],B0=[A_[0]+v0[0],v0[1]],B9=[A_[0]+v9[0],v9[1]];
+    const zmax=Math.max(zt,ft+fz,B9[1])+60,zmin=Math.min(zb,fb)-60,fs=Math.max(p.W,zmax-zmin)*.032;
+    const K=sheet(c.svg,-fs*3.6,p.W+fs*3.6,zmin-fs*1.5,zmax+fs*.5,fs);
+    K.poly(rect(0,p.t,zb,zt),'stringer');K.poly(rect(p.W-p.t,p.W,fb,ft),'stringer');
+    K.poly(rect(p.W-p.t+fy,p.W+fy,fb+fz,ft+fz),'ghost');
+    const Lbb=Math.max(60,g.L0-90),Bb=[A_[0]+v0[0]/g.L0*Lbb,v0[1]/g.L0*Lbb];
+    K.line(A_,Bb,'gasbody');K.line(Bb,B0,'gasrod');K.line(A_,B9,'path');
+    [A_,B0,B9].forEach(q=>K.circle(q,fs*.22,'gaspt'));
+    K.dim(A_,B0,-fs*1.4,`${mm(g.L0)} ${L('eingefahren','retracted')}`);K.dim(A_,B9,fs*1.4,`${mm(g.L90)} ${L('ausgefahren','extended')}`);
+    K.dim([B0[0],0],B0,-fs*1.3,mm(g.e2));K.dim([A_[0],zb],[A_[0],0],-fs*.9,'40');
+    K.text([p.t/2,zt+fs*.8],L('Wandwange','wall stringer'),{k:.72});K.text([p.W-p.t/2,ft+fs*.8],L('Freiwange','outer stringer'),{k:.72});
+    c.notes.innerHTML=`<ul><li>${L(`${NS_} Stück, Ausschubkraft P1 ≈ <b>${mm(g.P1)} N</b> je Feder. Gerechnet mit Progression 1,3 und 90 % des Gewichts bis 60°: ausgeklappt bleibt die Stiege liegen, kurz vor der geklappten Lage drücken die Federn sie selbst hoch. Dort verriegeln.`,`${NS_} pieces, extension force P1 ≈ <b>${mm(g.P1)} N</b> each. Sized with progression 1.3 and 90 % of the weight up to 60°: unfolded the stair stays down, shortly before the folded position the springs push it up by themselves. Lock it there.`)}</li>
+      <li>${L(`Einbaulänge Mitte Kugelpfanne zu Mitte Kugelpfanne: eingefahren ${mm(g.L0)} mm (Stiege ausgeklappt), ausgefahren ${mm(g.L90)} mm (geklappt). Hub mind. ${mm(g.stroke)} mm.`,`Installed length socket centre to socket centre: retracted ${mm(g.L0)} mm (stair unfolded), extended ${mm(g.L90)} mm (folded). Stroke at least ${mm(g.stroke)} mm.`)}</li>
+      <li>${L(`Lage: im ${mm(g.sw)} mm breiten Federfach hinter Stufe ${g.slots.join(' und ')}. Zylinder an der Wandwange 40 mm über deren Unterkante, Kolbenstange an der Freiwange ${mm(g.e2)} mm höher.`,`Position: in the ${mm(g.sw)} mm spring bay behind tread ${g.slots.join(' and ')}. Cylinder on the wall stringer 40 mm above its bottom edge, rod on the outer stringer ${mm(g.e2)} mm higher.`)}</li>
+      <li>${L(`Hebekraft max. ohne Federn ${mm(g.handMaxNo)} N, mit Federn ${mm(g.handMaxGas)} N.`,`Max. lifting force without springs ${mm(g.handMaxNo)} N, with springs ${mm(g.handMaxGas)} N.`)}</li></ul>`;}
+
+  // Pfosten
+  if(p.rail==='free'){const c=card(5,L('Pfosten','Post'),k,false),t=g.ta,pw=p.pw,Lp=g.Lp,fs=postRaw*.032;
+    const ptsP=[[0,pw],[pw*t,0],[pw*t+Lp,0],[Lp,pw]];
+    const K=sheet(c.svg,-fs*3,postRaw+fs*3.6,-fs*3.6,pw+fs*3,fs);
+    K.poly(rect(0,postRaw,0,pw),'blank');K.poly(ptsP,'piece');K.cutAngles(ptsP,pw);
+    const ov=Math.max(40,Math.min(...g.posts.map(x=>Math.min(g.fTopAt(x),g.fTopAt(x+p.pw))-g.zpb(x+p.pw/2))));[.3,.72].forEach(f=>K.circle([ov*f+pw*t/2,pw/2],6,'bolt'));
+    K.dim([0,pw],[Lp,pw],fs*1.4,mm(Lp));K.dim([0,0],[postRaw,0],-fs*2,mm(postRaw));K.dim([postRaw,0],[postRaw,pw],-fs*1.4,mm(pw));
+    K.text([fs*1.1,-fs*.9],L('unten','bottom'),{k:.75,cls:'muted',anchor:'start'});K.text([postRaw-fs*.6,pw+fs*.9],L('oben','top'),{k:.75,cls:'muted',anchor:'end'});
+    c.notes.innerHTML=`<ul><li>${L(`Beide Schnitte parallel, ∠ ${A90}° zur Längskante (folgen der Stiegenneigung ${A}°).`,`Both cuts parallel, ∠ ${A90}° to the long edge (they follow the stair pitch ${A}°).`)}</li><li>${L(`Unten mind. ${mm(ov)} mm Überdeckung mit der Freiwange, Bohrungen Ø 11 auf Mitte.`,`At least ${mm(ov)} mm overlap with the outer stringer at the bottom, Ø 11 holes on the centre line.`)}</li><li>${L('Oben Handlauf aufschrauben.','Screw the handrail on top.')}</li></ul>`;}
+
+  // Handlauf
+  if(p.rail!=='off'){const c=card(4,L('Handlauf','Handrail'),1,true),ptsR=g.railPoly.map(RU),fs=Lr*.016;
+    const K=sheet(c.svg,-fs*3,Lr+fs*3,-fs*4.2,p.hh+fs*3.4,fs);
+    K.poly(rect(0,Lr,0,p.hh),'blank');K.poly(ptsR,'piece');K.cutAngles(ptsR,p.hh);
+    const marks=(p.rail==='free'?g.posts.map(x=>x+p.pw/2):g.brackets).map(xc=>RU([xc,g.zpt(xc)])[0]);
+    marks.forEach(u=>K.line([u,-fs*.5],[u,p.hh+fs*.5],'mark'));
+    K.dim(ptsR[1],ptsR[2],fs*1.5,mm(LrEdge));K.dim([0,0],[Lr,0],-fs*2.4,mm(Lr));
+    c.notes.innerHTML=`<ul><li>${L(`Beide Enden lotrecht, ∠ ${A90}° zur Längskante. Kantenlänge ${mm(LrEdge)} mm, Rohlänge ${mm(Lr)} mm.`,`Both ends plumb, ∠ ${A90}° to the long edge. Edge length ${mm(LrEdge)} mm, blank length ${mm(Lr)} mm.`)}</li>
+      <li>${p.rail==='free'?L('Pfostenmitten','Post centres'):L('Haltermitten','Bracket centres')} (${L('grün','green')}) ${L('ab linkem Ende unten','from the left end, bottom')}: ${marks.map(m=>mm(m)).join(' · ')} mm.</li>
+      <li>${p.rail==='free'?L(`Handlauf und Pfosten heben sich beim Klappen mit der Freiwange um ${mm(g.lift)} mm und rücken an die Wand.`,`Handrail and posts lift ${mm(g.lift)} mm with the outer stringer when folding and move toward the wall.`)
+        :L(`Fest an der Wand, Innenkante ${mm(p.gapW)} mm vor der Wand. ${g.brackets.length} Halter.`,`Fixed to the wall, inner face ${mm(p.gapW)} mm off the wall. ${g.brackets.length} brackets.`)}</li></ul>`;}
+}
+
+/* ---------- Blöcke ---------- */
+function jointNote(g){const p=g.p,tb=g.tabs[0]||g.fTabs[0];if(!tb)return'';
+  if(p.joint==='dove')return L(`Schwalbenschwanz: Hals ${mm(2*tb.w2)} mm, außen ${mm(2*tb.w3)} mm, ${mm(tb.ln)} mm lang. Nur gerade Schnitte: Stichsäge oder Handsäge und Stemmeisen.`,`Dovetail: neck ${mm(2*tb.w2)} mm, outer ${mm(2*tb.w3)} mm, ${mm(tb.ln)} mm long. Straight cuts only: jigsaw or hand saw and chisel.`);
+  if(p.joint==='tenon')return L(`Rechteckzapfen ${mm(2*tb.w2)} × ${mm(tb.ln)} mm. Nur gerade Schnitte. Der Zapfen hält nicht von selbst: verleimen und mit zwei Dübeln oder Schrauben quer sichern.`,`Square tenon ${mm(2*tb.w2)} × ${mm(tb.ln)} mm. Straight cuts only. The tenon does not lock by itself: glue it and secure with two cross dowels or screws.`);
+  if(p.joint==='butt')return L(`Gerader Stoß, nur ein lotrechter Schnitt. Lasche aus 18 mm Multiplex, ${mm(tb.pl)} mm lang, über den Stoß leimen und mit 8 Schrauben setzen: an der Wandwange innen unter den ${g.ax?'Knaggen':'Bändern'}, an der Freiwange außen.`,`Butt joint, just one plumb cut. Splice plate of 18 mm plywood, ${mm(tb.pl)} mm long, glued across the joint with 8 screws: on the inside of the wall stringer below the ${g.ax?'lugs':'hinges'}, on the outside of the outer stringer.`);
+  return L(`Puzzle-Zapfen: Hals ${mm(2*tb.w2)} mm, Kopf Ø ${mm(2*tb.rh)} mm. Am besten mit Fräse oder Oberfräse nach Schablone, Stichsäge geht mit Geduld. Spielfrei fräsen, verleimen, zwei Schrauben quer.`,`Puzzle tab: neck ${mm(2*tb.w2)} mm, head Ø ${mm(2*tb.rh)} mm. Best on a CNC or with a router and template; a jigsaw works with patience. Mill to a snug fit, glue, two cross screws.`);}
+function renderBlocks(){
+  const g=G,p=g.p,sec=$('blk-sec');sec.hidden=!g.mod;if(!g.mod)return;
+  const sides=[['W',false,L('Wandwange','Wall stringer'),g.blocks,g.SUw,g.Wd],['F',true,L('Freiwange','Outer stringer'),g.fBlocks,g.SUf,g.WdF]];
+  const groups=[];
+  sides.forEach(([pre,free,nm,blocks,SU,Wd])=>{const plates=p.joint==='butt'?platesFor(g,free):[];
+    blocks.forEach((b,bi)=>{
+      const P=b.poly.map(SU),u0=Math.min(...P.map(q=>q[0])),loc=P.map(q=>[q[0]-u0,q[1]]),T_=q=>{const r=SU(q);return[r[0]-u0,r[1]];};
+      const inB=x=>x>b.lo&&x<b.hi,feats=[];
+      g.treads.forEach(tr=>{if(!inB((tr.x0+tr.x1)/2))return;
+        if(!g.ax){const z=g.hingeZ(tr,free),xa=tr.x0+p.be,xb=tr.x1-p.be,z2=free?z+p.bl:z-p.bl;feats.push({c:'leaf',pts:[[xa,z],[xb,z],[xb,z2],[xa,z2]].map(T_)},{c:'hinge',pts:[[xa,z],[xb,z]].map(T_)});}
+        else{const z=g.axleZ(tr,free);feats.push({c:'axle',pts:[[tr.x0,z],[tr.x1o,z]].map(T_)});}});
+      if(free&&p.rail==='free')g.posts.forEach(x=>{if(inB(x+p.pw/2))feats.push({c:'postfoot',pts:[[x,g.zpb(x)],[x+p.pw,g.zpb(x+p.pw)],[x+p.pw,g.fTopAt(x+p.pw)],[x,g.fTopAt(x)]].map(T_)});});
+      if(g.gas)g.slots.forEach(i=>{const sp=g.springAt(i);if(inB(sp.xs))feats.push({c:'gaspt',pts:[T_([sp.xs,free?sp.zm:sp.za])]});});
+      plates.forEach(pl=>{if(!pl.ok)return;const xa=Math.max(pl.x0,b.lo),xb=Math.min(pl.x1,b.hi);if(xb-xa>5)feats.push({c:'postfoot',pts:rect(xa,xb,pl.z0,pl.z1).map(T_)});});
+      const r=q=>Math.round(q[0])+','+Math.round(q[1]);
+      const sig=pre+'|'+loc.map(r).join(';')+'|'+feats.map(f=>f.c+':'+f.pts.map(r).join(';')).join('|');
+      let gr=groups.find(x=>x.sig===sig);
+      if(!gr){gr={sig,pre,free,nm,loc,feats,Wd,len:Math.max(...loc.map(q=>q[0])),ids:[]};groups.push(gr);}
+      gr.ids.push(bi+1);});});
+  const cnt={};groups.forEach(gr=>{cnt[gr.pre]=(cnt[gr.pre]||0)+1;gr.lab=`${gr.pre}-${LBL(cnt[gr.pre]-1)}`;});
+  $('blk-note').textContent=L(`${g.blocks.length} Blöcke je Wange, beide Wangen an denselben Stellen geteilt, alle ${p.kb} Stufen. Gleiche Blöcke sind zusammengefasst. `,`${g.blocks.length} blocks per stringer, both stringers split at the same places, every ${p.kb} steps. Identical blocks are grouped. `)+jointNote(g);
+  $('blklist').innerHTML=`<thead><tr><th>${L('Block','Block')}</th><th>${L('Wange','Stringer')}</th><th>${L('Nummern','Numbers')}</th><th>${STK()}</th><th>${L('Rohteil','Blank')}</th><th>${L('Dicke','Thick.')}</th></tr></thead><tbody>${
+    groups.map(gr=>`<tr><td class="mono">${gr.lab}</td><td>${gr.nm}</td><td class="mono">${gr.pre}${ranges(gr.ids).replace(/, /g,`, ${gr.pre}`)}</td><td class="n">${gr.ids.length}</td><td class="n">${mm(gr.len)} × ${mm(gr.Wd)}</td><td class="n">${mm(p.t)}</td></tr>`).join('')}</tbody>`;
+  const wrap=$('blks');wrap.innerHTML='';const card=cardMaker(wrap);
+  groups.forEach(gr=>{const c=card(gr.lab,`${gr.nm} · ${gr.pre}${ranges(gr.ids)}`,gr.ids.length,false),Wd=gr.Wd;
+    const fs=Math.max(gr.len,Wd)*.045,K=sheet(c.svg,-fs*3,gr.len+fs*3,-fs*3.6,Wd+fs*2.4,fs);
+    K.poly(rect(0,gr.len,0,Wd),'blank');K.poly(gr.loc,'piece');
+    gr.feats.forEach(f=>{if(f.c==='gaspt'){K.circle(f.pts[0],9,'gaspt');return;}if(f.c==='hinge'||f.c==='axle'){K.line(f.pts[0],f.pts[1],f.c);return;}K.poly(f.pts,f.c);});
+    K.dim([0,0],[gr.len,0],-fs*1.7,mm(gr.len));K.dim([0,0],[0,Wd],fs*1.3,mm(Wd));
+    c.notes.innerHTML=`<ul><li>${L(`Rohteil ${mm(gr.len)} × ${mm(Wd)} × ${mm(p.t)} mm. Schnitte wie Pos. ${gr.free?2:1}.`,`Blank ${mm(gr.len)} × ${mm(Wd)} × ${mm(p.t)} mm. Cuts as item ${gr.free?2:1}.`)}</li>
+      ${gr.feats.some(f=>f.c==='hinge')?`<li>${L(`Bänder wie auf Pos. ${gr.free?2:1}: Bandachse grün, Lappen ${gr.free?'nach oben':'nach unten'}.`,`Hinges as on item ${gr.free?2:1}: hinge axis green, leaf ${gr.free?'upward':'downward'}.`)}</li>`:''}
+      ${gr.feats.some(f=>f.c==='axle')?`<li>${L('Achsbohrungen längs durch die Knaggen (gestrichelt), siehe B7.','Axle holes lengthwise through the lugs (dashed), see B7.')}</li>`:''}
+      ${p.joint==='butt'?`<li>${L('Laschen strichliert.','Splice plates dashed.')}</li>`:''}</ul>`;});
+}
+
+/* ---------- Kennzahlen und Prüfungen ---------- */
+function renderFigures(){
+  const g=G,p=g.p,al=g.al/D2R,sm=2*g.s+g.a;
+  const figs=[[L('Steigung','Rise'),`${g.n} × ${d1(g.s)}`,'mm'],[L('Auftritt','Going'),d1(g.a),'mm'],[L('Schrittmaß 2s + a','Step 2r + g'),mm(sm),'mm'],[L('Neigung','Pitch'),d1(al),'°'],
+    [L('Lauflänge','Run'),mm(g.L),'mm'],[L('Platzbedarf Boden','Floor space'),`${mm(g.L-g.xMin)} × ${mm(g.wTot)}`,'mm'],[L('Lichte Laufbreite','Clear width'),mm(g.c),'mm'],
+    g.mod?[L('Größter Block','Largest block'),mm(g.maxBlk),'mm']:[L('Wangenlänge','Stringer length'),mm(g.Lb||0),'mm'],
+    [L('Tiefe geklappt','Folded depth'),mm(g.depthFold),'mm','fold'],
+    [L('Hub Freiwange','Outer stringer lift'),mm(g.lift),'mm','fold'],
+    [L('Freie Bodenfläche','Floor area gained'),d2(Math.max(0,g.freed)),'m²','fold'],
+    [L('Hebekraft max','Max lifting force'),mm(g.handMaxGas),'N','fold']];
+  if(g.gas)figs.push([L('Federkraft je Feder','Force per spring'),mm(g.P1),'N','fold']);
+  $('figs').innerHTML=figs.map(f=>`<div class="fig ${f[3]||''}"><b>${f[0]}</b><span>${f[1]}<i>${f[2]}</i></span></div>`).join('');
+  const C=[],add=(l,t)=>C.push(`<li><span class="pill ${l}">${{ok:'ok',warn:L('prüfen','check'),bad:L('falsch','wrong'),info:L('hinweis','note')}[l]}</span><span>${t}</span></li>`);
+  add(sm>=600&&sm<=650?'ok':sm>=580&&sm<=670?'warn':'bad',L(`Schrittmaß ${mm(sm)} mm (Richtwert 600–650, ideal 630).`,`Step length ${mm(sm)} mm (guide 600–650, ideal 630).`));
+  add(g.s<=190?'ok':g.s<=210?'warn':'bad',L(`Steigung ${d1(g.s)} mm: ${g.s<=190?'bequem begehbar':g.s<=210?'steil, für Nebenstiegen üblich':'zu steil'}.`,`Rise ${d1(g.s)} mm: ${g.s<=190?'comfortable':g.s<=210?'steep, usual for secondary stairs':'too steep'}.`));
+  add(g.a>=240&&g.a<=320?'ok':g.a>=200?'warn':'bad',L(`Auftritt ${d1(g.a)} mm`,`Going ${d1(g.a)} mm`)+(p.mode==='room'?L(` (Lauflänge ${mm(g.L)} mm ÷ ${g.n-1} Auftritte)`,` (run ${mm(g.L)} mm ÷ ${g.n-1} goings)`):'')+'.');
+  if(p.mode==='room'&&Math.abs(g.L-p.Lr)>1)add('bad',L(`Die Lauflänge ${mm(p.Lr)} mm ergibt keinen sinnvollen Auftritt: Anzahl Steigungen ändern.`,`The run ${mm(p.Lr)} mm gives no sensible going: change the number of risers.`));
+  add(al<=40?'ok':al<=45?'warn':'bad',L(`Neigung ${d1(al)}°.`,`Pitch ${d1(al)}°.`));
+  add(g.c>=700?'ok':g.c>=550?'warn':'bad',L(`Lichte Laufbreite ${mm(g.c)} mm.`,`Clear width ${mm(g.c)} mm.`));
+  if(!g.saw){const need=p.ev+g.s+p.d+20;
+    add(g.Bv>=need?'ok':'bad',g.Bv>=need?L(`Wange fasst alle Bänder (lotrecht ${mm(g.Bv)} mm, nötig ${mm(need)} mm).`,`Stringer takes all hinges (plumb ${mm(g.Bv)} mm, needed ${mm(need)} mm).`)
+      :L(`Wange zu schmal: lotrecht ${mm(g.Bv)} mm, nötig ${mm(need)} mm. Wangenbreite erhöhen.`,`Stringer too narrow: plumb ${mm(g.Bv)} mm, needed ${mm(need)} mm. Increase the stringer width.`));}
+  else{const th=(g.Bv-g.s)*g.ca;
+    add(th>=100?'ok':th>=70?'warn':'bad',L(`Restbreite der Wangen neben den Ausschnitten ${mm(th)} mm${th<100?': Wangenbreite erhöhen':''}.`,`Remaining stringer width beside the notches ${mm(th)} mm${th<100?': increase the stringer width':''}.`));
+    add('ok',L(`Geklappt liegen Wandwange, Stufen und Freiwange in einer Ebene, ${mm(p.t)} mm tief${p.rail==='free'?`, mit Pfosten ${mm(g.depthFold)} mm`:''}. Die Stufen sind so dick wie die Wangen.`,`Folded, wall stringer, treads and outer stringer lie in one plane, ${mm(p.t)} mm deep${p.rail==='free'?`, ${mm(g.depthFold)} mm with posts`:''}. Treads are as thick as the stringers.`));}
+  if(p.rail!=='off')add(p.Hh>=900&&p.Hh<=1100?'ok':'warn',L(`Handlaufhöhe ${mm(p.Hh)} mm über Stufenvorderkante.`,`Handrail height ${mm(p.Hh)} mm above the nosing.`));
+  else add('warn',L('Ohne Handlauf. Die Bauordnung verlangt meist mindestens einen Handlauf.','No handrail. Building codes usually require at least one handrail.'));
+  if(p.rail!=='free')add('info',L('Die freie Seite hat kein Geländer: Absturzsicherung je nach Fallhöhe prüfen.','The open side has no guard: check fall protection for the drop height.'));
+  if(p.rail==='wall'){
+    let clr=Infinity;
+    const fy0=p.W-p.t+g.delta(Math.PI/2)[0];
+    g.treads.forEach(tr=>{const P=g.pwOf(tr);let topM=P[1]+(p.t+2+g.lt+(g.ax?2*g.E:0)-P[0]);
+      if(fy0<g.yr1)topM=Math.max(topM,g.fTopAt(tr.x0)+g.lift);
+      if(tr.x0<g.xr0||tr.x0>g.xr1)return;clr=Math.min(clr,g.zpt(tr.x0)-58-topM);});
+    if(isFinite(clr))add(clr>=20?'ok':clr>=0?'warn':'bad',clr>=0?L(`Wandhandlauf: geklappt ${mm(clr)} mm Luft unter den Haltern.`,`Wall handrail: ${mm(clr)} mm clearance below the brackets when folded.`)
+      :L(`Wandhandlauf: geklappt stößt die Stiege ${mm(-clr)} mm an die Halter. Handlauf höher, Wandabstand größer oder Stiege schmäler.`,`Wall handrail: when folded the stair hits the brackets by ${mm(-clr)} mm. Raise the rail, increase the wall clearance or narrow the stair.`));}
+  if(!g.ax){
+    if(!g.saw)add(p.bl<=p.d-5?'ok':'warn',p.bl<=p.d-5?L(`Scharnierlappen ${mm(p.bl)} mm passt auf die Stufenstirn (${mm(p.d)} mm).`,`Hinge leaf ${mm(p.bl)} mm fits the tread end (${mm(p.d)} mm).`)
+      :L(`Scharnierlappen ${mm(p.bl)} mm ist zu breit für die Stufenstirn (${mm(p.d)} mm). Lappen schmäler oder Stufe dicker.`,`Hinge leaf ${mm(p.bl)} mm is too wide for the tread end (${mm(p.d)} mm). Use a narrower leaf or a thicker tread.`));
+    else add(p.bl<=(g.Bv-g.s)*g.ca-20?'ok':'warn',L(`Lappen ${mm(p.bl)} mm an der Innenseite der Wangen.`,`Leaf ${mm(p.bl)} mm on the inner face of the stringers.`));
+  }else{
+    const wall=p.t-g.E-p.dA/2;
+    add(wall>=8?'ok':wall>=4?'warn':'bad',L(`Holz hinter der Achse ${d1(wall)} mm (Wangendicke ${mm(p.t)} − ${g.E} − Ø/2)${wall<8?': dickere Platte oder dünnere Achse':''}.`,`Timber behind the axle ${d1(wall)} mm (stringer ${mm(p.t)} − ${g.E} − Ø/2)${wall<8?': thicker sheet or thinner axle':''}.`));
+    add(2*g.E<=p.d-6?'ok':'bad',L(`Zapfen ${2*g.E} mm hoch in ${mm(p.d)} mm Stufendicke${2*g.E>p.d-6?': Achse dünner oder Platte dicker':''}.`,`Tenon ${2*g.E} mm high in a ${mm(p.d)} mm tread${2*g.E>p.d-6?': thinner axle or thicker sheet':''}.`));
+    add(g.D-2*g.lug-6>=40?'ok':'bad',L(`Zapfen ${mm(g.D-2*g.lug-6)} mm lang zwischen Knaggen à ${g.lug} mm.`,`Tenon ${mm(g.D-2*g.lug-6)} mm long between lugs of ${g.lug} mm.`));
+  }
+  add(p.f>=3?'ok':'warn',L(`Stufenfuge ${mm(p.f)} mm. Geklappt stoßen die Stufen hier aneinander.`,`Tread gap ${mm(p.f)} mm. When folded the treads meet here.`));
+  if(g.gas){
+    add(g.e2>=60?'ok':'bad',g.e2>=60?L(`Federanlenkung: ${mm(g.e2)} mm Höhenversatz zwischen den Kugelzapfen.`,`Spring geometry: ${mm(g.e2)} mm height offset between the ball studs.`)
+      :L(`Federanlenkung zu flach (${mm(g.e2)} mm Versatz): Wange breiter oder Stufe dünner.`,`Spring geometry too flat (${mm(g.e2)} mm offset): wider stringer or thinner tread.`));
+    add(g.P1>0&&g.P1<=1200?'ok':'warn',g.P1>0?L(`Federkraft ${mm(g.P1)} N je Feder${g.P1>1200?': über 1200 N, mehr Federn vorsehen':''}.`,`Spring force ${mm(g.P1)} N each${g.P1>1200?': above 1200 N, add more springs':''}.`):L('Federkraft nicht berechenbar: Geometrie prüfen.','Spring force cannot be calculated: check the geometry.'));
+    add(g.L0>=g.stroke+80?'ok':'warn',L(`Feder ${mm(g.L0)} mm eingefahren, ${mm(g.L90)} mm ausgefahren, Hub ${mm(g.stroke)} mm${g.L0>=g.stroke+80?'':': die eingefahrene Länge reicht für diesen Hub kaum'}.`,`Spring ${mm(g.L0)} mm retracted, ${mm(g.L90)} mm extended, stroke ${mm(g.stroke)} mm${g.L0>=g.stroke+80?'':': the retracted length barely allows this stroke'}.`));
+  }
+  const fmax=g.handMaxGas;
+  add(fmax<=150?'ok':fmax<=300?'warn':'bad',g.par?L(`Hebekraft an der Freiwange bis ${mm(fmax)} N (≈ ${mm(fmax/9.81)} kg)${g.gas?' mit Gasdruckfedern':' ohne Hebehilfe'}.`,`Lifting force at the outer stringer up to ${mm(fmax)} N (≈ ${mm(fmax/9.81)} kg)${g.gas?' with gas springs':' without lift assist'}.`)
+    :L(`Hebekraft je Modul bis ${mm(fmax)} N (≈ ${mm(fmax/9.81)} kg).`,`Lifting force per module up to ${mm(fmax)} N (≈ ${mm(fmax/9.81)} kg).`));
+  add('info',L(`Geklappt ragt die Stiege bis ${mm(Math.max(0,g.peakFold))} mm über FFB oben: die Deckenöffnung muss über die ganze Lauflänge frei sein.`,`Folded, the stair rises up to ${mm(Math.max(0,g.peakFold))} mm above the upper floor: the ceiling opening must be clear along the whole run.`));
+  if(p.endT==='rest')add('info',L(`Die Wangen liegen ${mm(p.oT)} mm auf der Decke auf.${g.par?' Die Freiwange hebt sich beim Klappen von der Decke ab, dort muss der Boden frei bleiben.':''}`,`The stringers bear ${mm(p.oT)} mm on the upper floor.${g.par?' The outer stringer lifts off the floor when folding; keep that area clear.':''}`));
+  const SHEET=2500,SHW=1250,big=g.mod?g.maxBlk:g.Lb;
+  if(big>SHEET)add(g.mod?'warn':'info',g.mod?L(`Größter Block ${mm(big)} mm ist länger als eine Platte (${SHEET} mm): weniger Stufen je Block.`,`Largest block ${mm(big)} mm is longer than a sheet (${SHEET} mm): fewer steps per block.`)
+    :L(`Wange ${mm(big)} mm lang, länger als eine Platte ${SHEET} × ${SHW}: modular bauen oder Leimholz verwenden.`,`Stringer ${mm(big)} mm long, longer than a ${SHEET} × ${SHW} sheet: build it modular or use glulam board.`));
+  else if(g.mod)add('ok',L(`Alle Blöcke passen auf eine Platte ${SHEET} × ${SHW} (größter ${mm(big)} × ${mm(g.Wd)} mm).`,`All blocks fit a ${SHEET} × ${SHW} sheet (largest ${mm(big)} × ${mm(g.Wd)} mm).`));
+  add('info',L('Stiege in beiden Endlagen verriegeln. Richtwerte vor dem Bau mit der Bauordnung (z. B. OIB-Richtlinie 4) abgleichen.','Lock the stair in both end positions. Check the guide values against your building code before building (e.g. OIB guideline 4 in Austria).'));
+  $('checks').innerHTML=C.join('');
+  $('stamp').textContent=`${g.n} ${L('STG','R')} · ${d1(g.s)}/${mm(g.a)} · ${d1(al)}°`;
+}
+
+/* ---------- Ablauf ---------- */
+function syncTheta(){
+  $('theta').value=state.theta;$('ang').textContent=Math.round(state.theta)+'°';
+  $('play').textContent=state.theta<45?L('Hochklappen','Fold up'):L('Abklappen','Fold down');
+  render3D();renderSection();renderForce();
+}
+function syncMode(){const room=G.p.mode==='room';
+  if(room){V.a=String(Math.round(G.a*10)/10);$('a').value=V.a;}else{V.Lr=String(Math.round(G.L));$('Lr').value=V.Lr;}}
+function update(){
+  const p=readP();applyVis(p);G=geom(p);syncMode();
+  $('intro').textContent=pick(INTRO[S.type]);
+  renderCuts();renderBlocks();renderFigures();render3D();renderSide();renderSection();renderFold();renderForce();
+  $('play').textContent=state.theta<45?L('Hochklappen','Fold up'):L('Abklappen','Fold down');
+  save();
+}
+function autoOpt(){const H=parseFloat(V.H)||NUM.H[0];
+  if(V.mode==='room'){const Lr=parseFloat(V.Lr)||NUM.Lr[0];let best=null;
+    for(let n=3;n<=30;n++){const s=H/n,a=Lr/(n-1),pen=Math.abs(2*s+a-630)+(s>200?(s-200)*5:0)+(a<220?(220-a)*3:0);if(!best||pen<best.pen)best={n,pen};}
+    V.n=String(best.n);}
+  else{const n=Math.max(3,Math.round(H/185));V.n=String(n);V.a=String(Math.round(630-2*H/n));}
+  $('n').value=V.n;$('a').value=V.a;update();}
+function renderTypes(){
+  $('types').setAttribute('aria-label',L('Bauart','Construction type'));
+  $('types').innerHTML=TYPES.map(t=>`<button type="button" class="type" role="radio" aria-checked="${t.k===S.type}" tabindex="${t.k===S.type?0:-1}" data-type="${t.k}"><svg viewBox="0 0 86 60" aria-hidden="true">${t.ic}</svg><span><b>${pick(t.t)}</b><small>${pick(t.d)}</small></span></button>`).join('');}
+function setType(k,focus){if(k===S.type)return;
+  S.type=k;renderTypes();buildForm();update();
+  if(focus){const b=$('types').querySelector(`[data-type="${k}"]`);if(b)b.focus();}}
+$('types').addEventListener('click',e=>{const b=e.target.closest('[data-type]');if(b)setType(b.dataset.type);});
+$('types').addEventListener('keydown',e=>{const ks=TYPES.map(t=>t.k),i=ks.indexOf(S.type);
+  if(e.key==='ArrowRight'||e.key==='ArrowDown'){e.preventDefault();setType(ks[(i+1)%ks.length],true);}
+  if(e.key==='ArrowLeft'||e.key==='ArrowUp'){e.preventDefault();setType(ks[(i+ks.length-1)%ks.length],true);}});
+function applyLang(){
+  document.documentElement.lang=S.lang;document.title=pick(I.title);
+  document.querySelectorAll('[data-i]').forEach(e=>{e.textContent=pick(I[e.dataset.i]);});
+  document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lang===S.lang)));
+  $('cv').setAttribute('aria-label',L('3D-Modell der Klappstiege','3D model of the folding stair'));
+  $('zin').setAttribute('aria-label',L('Vergrößern','Zoom in'));$('zout').setAttribute('aria-label',L('Verkleinern','Zoom out'));
+  $('vdims').textContent=view.dims?L('Maße','Dims'):L('Maße aus','Dims off');
+  $('vreset').setAttribute('aria-label',L('Ansicht zurücksetzen','Reset view'));
+  renderTypes();buildForm();update();
+}
+document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',()=>{if(S.lang===b.dataset.lang)return;S.lang=b.dataset.lang;applyLang();}));
+const onField=e=>{const id=e.target.id;if(!id||!(id in V))return;V[id]=e.target.value;update();};
+['form','opts'].forEach(id=>{$(id).addEventListener('input',onField);$(id).addEventListener('change',onField);});
+
+// Animation
+const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
+let anim=null;
+function step(now){if(!anim)return;const k=Math.min(1,(now-anim.t0)/anim.dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+  state.theta=anim.from+(anim.to-anim.from)*e;syncTheta();if(k<1)requestAnimationFrame(step);else anim=null;}
+$('play').addEventListener('click',()=>{const to=state.theta<45?90:0;
+  if(reduce.matches){state.theta=to;anim=null;syncTheta();return;}
+  anim={from:state.theta,to,t0:performance.now(),dur:Math.max(400,Math.abs(to-state.theta)/90*2800)};requestAnimationFrame(step);});
+$('theta').addEventListener('input',e=>{anim=null;state.theta=parseFloat(e.target.value)||0;syncTheta();});
+
+// Ansicht drehen, mit Umschalt/Strg oder rechter/mittlerer Maustaste verschieben
+let drag=null;
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{const pan=e.shiftKey||e.ctrlKey||e.metaKey||e.button===1||e.button===2;
+  drag={x:e.clientX,y:e.clientY,phi:view.phi,eps:view.eps,px:view.px,py:view.py,pan,mouse:e.pointerType==='mouse'};cv.setPointerCapture(e.pointerId);if(pan)cv.style.cursor='move';});
+cv.addEventListener('pointermove',e=>{if(!drag)return;
+  if(drag.pan){view.px=drag.px+(e.clientX-drag.x);view.py=drag.py+(e.clientY-drag.y);}
+  else{view.phi=Math.max(-75,Math.min(75,drag.phi+(e.clientX-drag.x)*.35));if(drag.mouse)view.eps=Math.max(5,Math.min(65,drag.eps+(e.clientY-drag.y)*.25));}
+  render3D();});
+const end=()=>{drag=null;cv.style.cursor='';};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+$('zin').addEventListener('click',()=>{view.zoom=Math.min(3,view.zoom*1.2);render3D();});
+$('zout').addEventListener('click',()=>{view.zoom=Math.max(.5,view.zoom/1.2);render3D();});
+$('vdims').addEventListener('click',e=>{view.dims=!view.dims;e.currentTarget.setAttribute('aria-pressed',String(view.dims));e.currentTarget.textContent=view.dims?L('Maße','Dims'):L('Maße aus','Dims off');render3D();});
+$('vreset').addEventListener('click',()=>{view.phi=-38;view.eps=22;view.zoom=1;view.px=0;view.py=0;render3D();});
+
+readColors();
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readColors();render3D();});
+new MutationObserver(()=>{readColors();render3D();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+if(window.ResizeObserver)new ResizeObserver(()=>render3D()).observe(cv);else window.addEventListener('resize',render3D);
+applyLang();
+})();
+</script>
+</body></html>

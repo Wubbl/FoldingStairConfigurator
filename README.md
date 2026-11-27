@@ -1,2 +1,65 @@
-# FoldingStairConfigurator
-Just a configurator for your erveryday folding stair needs
+# Folding Stair Configurator (Klappstiegen-Planer)
+
+A browser planner for wall-mounted folding stairs: enter floor height, run and timber sizes, and it draws the
+stair in 3D, folds it, sizes the gas springs and produces dimensioned shop drawings and a cut list. German and English.
+
+**Live:** https://wubbl.github.io/FoldingStairConfigurator/
+
+![Overview](docs/overview.png)
+
+## How it folds
+
+All three types fold as a parallelogram. The wall stringer stays bolted to the wall. Every tread turns about a pivot
+on the wall stringer, and its other edge turns about a second pivot on the outer stringer. That moves the outer
+stringer (with posts and handrail) on a circular path: it rises and closes in towards the wall while staying parallel
+to it. At 90° the treads stand vertical and the stair takes up only a few centimetres of floor.
+
+## The three stair types
+
+| | Open | Folded |
+|---|---|---|
+| **Straight stringers + hinges.** Plain, uncut stringers with piano hinges: on top of the tread at the wall side, underneath at the outer side. Folded, the treads stand upright between the two stringers, so the depth at the wall is about stringer + tread + stringer. Easiest to build from solid timber. | ![](docs/straight-open.png) | ![](docs/straight-folded.png) |
+| **Cut-out stringers + hinges.** Stringers and treads are cut from one sheet. The treads hang on hinges on top of the wall stringer's notches and under the outer stringer. Folded, wall stringer, treads and outer stringer lie in one plane, exactly one sheet thick, like the panel they were cut from. | ![](docs/saw-open.png) | ![](docs/saw-folded.png) |
+| **Cut-out stringers + axle shafts.** Same flat-folding layout, but each tread turns on two steel axles instead of hinges. The axles run lengthwise through lugs on the stringers and a round-ended tenon on each tread end, so there is no visible hardware. Needs a thicker sheet (checked by the planner). | ![](docs/axle-open.png) | ![](docs/axle-folded.png) |
+
+Options for every type: one-piece or modular stringers (blocks with puzzle, dovetail, tenon or butt + splice joints, sized
+to fit a 2500 × 1250 sheet or a small CNC bed), wall on the left or right, handrail on the outer stringer, on the
+wall or none, bottom/top stringer ends, and optional gas springs with spring force and stroke.
+
+## What you get
+
+- **3D model** (three.js): drag to rotate, Shift/right-drag to pan, wheel or +/− to zoom, fold slider and animation.
+- **Drawings**: side view, cross-section that follows the fold angle, folded elevation, lifting force over the fold angle.
+- **Cut list**: every part with blank size and cut angles, plus per-part drawings with point tables and hinge/axle positions; block drawings for modular builds.
+- **Checks**: step length (2r + g), rise, pitch, clear width, hinge/axle fit, spring sizing, lifting force, sheet size.
+
+![Drawings](docs/drawings.png)
+![Cut list](docs/cutlist.png)
+
+## Development
+
+```sh
+npm install
+npm run dev          # Vite dev server
+npm test             # unit tests for the geometry (vitest)
+npm run build        # type-check + one self-contained dist/index.html
+npm run smoke        # compare dist/ against the original single-file app (needs a build)
+npm run screenshots  # regenerate docs/*.png with a local Chrome (needs a build)
+```
+
+| File | |
+|---|---|
+| `src/geometry.ts` | Pure geometry, no DOM: parameters, stringer outlines, block splits and joints, pivots, fold motion, masses, forces, gas springs. |
+| `src/geometry.test.ts` | Unit tests for it (and a check that the 3D scene builds). |
+| `src/viewer3d.ts` | three.js scene, orbit controls, room dimensions. |
+| `src/drawings.ts`, `src/cutlist.ts`, `src/checks.ts` | SVG drawings, cut list and blocks, key figures and checks. |
+| `src/app.ts`, `src/main.ts` | DE/EN texts and formatting; form, state and update loop. |
+| `legacy/index.html` | The original hand-written single-file version, kept as the reference for `smoke-test.js`. |
+
+`smoke-test.js` drives both versions in jsdom with the same inputs (all types, build modes, handrails, ends, joints,
+gas springs, both languages, several fold angles) and requires every drawing, table, figure and text to be identical.
+
+Pushing to `main` builds and deploys `dist/` to GitHub Pages (`.github/workflows/pages.yml`; set
+*Settings → Pages → Source* to *GitHub Actions* once).
+
+All values are guide values. Check them against your local building code before you build.
