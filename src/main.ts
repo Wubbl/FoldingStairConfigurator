@@ -190,4 +190,21 @@ $('vdims').addEventListener('click', e => { if (viewer) dimsOn = viewer.toggleDi
 $('vreset').addEventListener('click', () => viewer?.reset());
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => viewer?.recolor());
 new MutationObserver(() => viewer?.recolor()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+/* ---------- Print / PDF: the browser's print dialog ("Save as PDF"), styled by @media print ---------- */
+let themeBefore: string | null = null;
+window.addEventListener('beforeprint', () => {
+  themeBefore = document.documentElement.getAttribute('data-theme'); document.documentElement.dataset.theme = 'light';
+  const type = TYPES.find(t => t.k === S.type)!;
+  $('print-head').textContent = `${pick(I.title)} · ${pick(type.t)} · ${$('stamp').textContent} · ${new Date().toLocaleDateString(S.lang === 'en' ? 'en-GB' : 'de-AT')}`;
+});
+window.addEventListener('afterprint', () => {
+  if (themeBefore === null) document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = themeBefore;
+  document.body.classList.remove('print-one'); document.querySelector('.print-target')?.classList.remove('print-target');
+});
+$('printAll').addEventListener('click', () => window.print());
+document.addEventListener('click', e => {
+  const card = (e.target as Element).closest('.pbtn')?.closest('.card'); if (!card) return;
+  card.classList.add('print-target'); document.body.classList.add('print-one'); window.print();
+});
 applyLang();

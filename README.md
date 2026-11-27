@@ -31,7 +31,16 @@ wall or none, bottom/top stringer ends, and optional gas springs with spring for
 - **3D model** (three.js): drag to rotate, Shift/right-drag to pan, wheel or +/− to zoom, fold slider and animation.
 - **Drawings**: side view, cross-section that follows the fold angle, folded elevation, lifting force over the fold angle.
 - **Cut list**: every part with blank size and cut angles, plus per-part drawings with point tables and hinge/axle positions; block drawings for modular builds.
-- **Checks**: step length (2r + g), rise, pitch, clear width, hinge/axle fit, spring sizing, lifting force, sheet size.
+- **Checks**: step length (2r + g), rise, pitch, clear width, hinge/axle fit, spring sizing, lifting force, sheet size, block joints.
+- **Print / PDF**: *Print / PDF* prints everything, *Print* on a card prints just that plan or part. A4 landscape, light colours,
+  one sheet per plan or part, with a title line and page numbers. Choose *Save as PDF* in the print dialog for a PDF.
+
+### Block joint rules
+
+Modular stringers are split in the tread gaps every *n* steps, but never through a gas-spring bay or a handrail post
+(the split moves one tread). Each tab starts centred and pointing up the stair. If it or its socket would come within
+10 mm of a hinge leaf, an axle lug, a spring point or a post bolt, or leave too little timber around it, it moves up
+or down in 2 mm steps and may point the other way. If no position works (a very narrow stringer), the checks say so.
 
 ![Drawings](docs/drawings.png)
 ![Cut list](docs/cutlist.png)

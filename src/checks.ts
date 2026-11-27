@@ -72,6 +72,12 @@ export function renderFigures(g: Geom) {
   if (big > SHEET) add(g.mod ? 'warn' : 'info', g.mod ? L(`Größter Block ${mm(big)} mm ist länger als eine Platte (${SHEET} mm): weniger Stufen je Block.`, `Largest block ${mm(big)} mm is longer than a sheet (${SHEET} mm): fewer steps per block.`)
     : L(`Wange ${mm(big)} mm lang, länger als eine Platte ${SHEET} × ${SHW}: modular bauen oder Leimholz verwenden.`, `Stringer ${mm(big)} mm long, longer than a ${SHEET} × ${SHW} sheet: build it modular or use glulam board.`));
   else if (g.mod) add('ok', L(`Alle Blöcke passen auf eine Platte ${SHEET} × ${SHW} (größter ${mm(big)} × ${mm(g.Wd)} mm).`, `All blocks fit a ${SHEET} × ${SHW} sheet (largest ${mm(big)} × ${mm(g.Wd)} mm).`));
+  if (g.mod && p.joint !== 'butt') {
+    const what: Record<string, string> = { edge: L('zu wenig Holz rundum', 'too little timber around it'), axle: L('Achse/Knagge', 'axle/lug'), hinge: L('Band', 'hinge'), spring: L('Federpunkt', 'spring point'), post: L('Pfostenschraube', 'post bolt') };
+    const fails = (['W', 'F'] as const).flatMap(pre => (pre === 'W' ? g.tabs : g.fTabs).flatMap((t, j) => t.ok ? [] : [`${pre}${j + 1}/${pre}${j + 2} (${what[t.hit] ?? t.hit})`]));
+    if (fails.length) add('bad', L(`Blockverbindung passt nicht: ${fails.join(', ')}. Wangenbreite erhöhen, Stufen je Block ändern oder geraden Stoß mit Lasche wählen.`, `Block joint does not fit: ${fails.join(', ')}. Increase the stringer width, change the steps per block or use a butt joint with splice plate.`));
+    else add('ok', L('Blockverbindungen mit mind. 10 mm Abstand zu Bändern, Achsen, Federpunkten und Pfostenschrauben und genug Holz rundum.', 'Block joints keep at least 10 mm from hinges, axles, spring points and post bolts, with enough timber around them.'));
+  }
   add('info', L('Stiege in beiden Endlagen verriegeln. Richtwerte vor dem Bau mit der Bauordnung (z. B. OIB-Richtlinie 4) abgleichen.', 'Lock the stair in both end positions. Check the guide values against your building code before building (e.g. OIB guideline 4 in Austria).'));
   $('checks').innerHTML = C.join('');
   $('stamp').textContent = `${g.n} ${L('STG', 'R')} · ${d1(g.s)}/${mm(g.a)} · ${d1(al)}°`;

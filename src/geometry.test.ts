@@ -122,3 +122,32 @@ describe('block splitting', () => {
     expect(area(blocks[0].poly) + area(blocks[1].poly)).toBeCloseTo(1000 * 200);
   });
 });
+
+describe('block joint rules', () => {
+  const box = (pts: [number, number][]) => { const xs = pts.map(q => q[0]), zs = pts.map(q => q[1]); return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; };
+  const overlaps = (a: ReturnType<typeof box>, x0: number, x1: number, z0: number, z1: number) => a.x0 < x1 && a.x1 > x0 && a.z0 < z1 && a.z1 > z0;
+  it.each(TYPES)('%s: tabs and sockets stay clear of axles, hinge leaves, spring points and post bolts', type => {
+    for (const joint of ['puzzle', 'dove', 'tenon']) for (const kb of ['1', '2', '3']) for (const rail of ['free', 'off']) for (const lift of ['none', 'gas']) {
+      const g = make(type, { build: 'mod', joint, kb, rail, lift }), p = g.p;
+      expect(g.splits.length).toBeGreaterThan(0);
+      for (const free of [false, true]) for (const t of free ? g.fTabs : g.tabs) {
+        const tag = `${joint} kb${kb} ${rail} ${lift} ${free ? 'outer' : 'wall'} x=${t.x}`;
+        expect(t.ok, tag).toBe(true);
+        const b = box(t.pts);
+        for (const tr of g.treads) {
+          if (g.ax) { const z = g.axleZ(tr, free); expect(overlaps(b, tr.x0, tr.x1o, z - p.dA / 2, z + p.dA / 2), `${tag} axle ${tr.i}`).toBe(false); }
+          else { const z = g.hingeZ(tr, free); expect(overlaps(b, tr.x0 + p.be, tr.x1 - p.be, free ? z : z - p.bl, free ? z + p.bl : z), `${tag} hinge ${tr.i}`).toBe(false); }
+        }
+        for (const i of g.slots) { const sp = g.springAt(i), z = free ? sp.zm : sp.za; expect(overlaps(b, sp.xs - 10, sp.xs + 10, z - 10, z + 10), `${tag} spring`).toBe(false); }
+      }
+      for (const x of g.splits) {
+        for (const i of g.slots) expect(Math.abs(g.springAt(i).xs - x)).toBeGreaterThan(g.a / 2);
+        if (rail === 'free') for (const px of g.posts) expect(x < px - 20 || x > px + p.pw + 20).toBe(true);
+      }
+    }
+  });
+  it('a stringer too narrow for any joint is reported, not drawn into the edge', () => {
+    const g = make('saw', { build: 'mod', joint: 'dove', B: '220', n: '10' });
+    expect([...g.tabs, ...g.fTabs].some(t => !t.ok && t.hit === 'edge')).toBe(true);
+  });
+});

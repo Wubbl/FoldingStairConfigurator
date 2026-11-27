@@ -6,7 +6,7 @@ import { el, sheet, LBL } from './drawings';
 function cardMaker(wrap: HTMLElement) {
   return (pos: string | number, title: string, qty: number, wide: boolean) => {
     const a = document.createElement('article'); a.className = 'card' + (wide ? ' wide' : '');
-    a.innerHTML = `<header><span class="pos">${pos}</span><h3></h3><span class="qty">${qty} ${STK()}</span></header>`; a.querySelector('h3')!.textContent = title;
+    a.innerHTML = `<header><span class="pos">${pos}</span><h3></h3><span class="qty">${qty} ${STK()}</span><button class="btn ghost small pbtn" type="button">${L('Drucken', 'Print')}</button></header>`; a.querySelector('h3')!.textContent = title;
     const svg = el('svg', { class: 'sv', role: 'img', 'aria-label': L('Zuschnitt ', 'Cutting ') + title }, a);
     const notes = document.createElement('div'); notes.className = 'notes'; a.appendChild(notes); wrap.appendChild(a);
     return { svg, notes };

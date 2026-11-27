@@ -116,21 +116,47 @@ export function spanAt(P: Poly, x: number): Pt {
 }
 
 /* ---------- Block joints ---------- */
-export interface Tab { x: number; zc: number; h: number; lo: number; hi: number; pts: Poly; style: string; w2: number; w3: number; ln: number; rh: number; pl: number }
-/** Joint at a plumb split line x, tab pointing to +x. */
-export function tabAt(P: Poly, x: number, style: string): Tab {
-  const [lo, hi] = spanAt(P, x), h = hi - lo, zc = (lo + hi) / 2;
-  let pts: Poly = [], o: Partial<Tab> = {};
-  if (style === 'dove') { const w2 = clamp(h * .11, 8, 24), w3 = w2 * 1.7, ln = clamp(h * .2, 18, 45); pts = [[x, zc - w2], [x + ln, zc - w3], [x + ln, zc + w3], [x, zc + w2]]; o = { w2, w3, ln }; }
-  else if (style === 'tenon') { const w2 = clamp(h * .18, 12, 45), ln = clamp(h * .22, 20, 50); pts = [[x, zc - w2], [x + ln, zc - w2], [x + ln, zc + w2], [x, zc + w2]]; o = { w2, ln }; }
-  else if (style === 'butt') { o = { pl: Math.round(clamp(h * .8, 160, 320) / 10) * 10 }; }
-  else {
-    const rh = clamp(h * .16, 10, 30), w2 = rh * .55, ln = rh * .45, b = Math.asin(w2 / rh), hx = x + ln + rh * Math.cos(b);
-    pts = [[x, zc - w2], [x + ln, zc - w2]];
-    for (let k = 1; k < 24; k++) { const f = -Math.PI + b + (2 * Math.PI - 2 * b) * k / 24; pts.push([hx + rh * Math.cos(f), zc + rh * Math.sin(f)]); }
-    pts.push([x + ln, zc + w2], [x, zc + w2]); o = { rh, w2, ln };
+export interface Tab {
+  x: number; zc: number; h: number; lo: number; hi: number; pts: Poly; style: string; w2: number; w3: number; ln: number; rh: number; pl: number;
+  /** +1: tab points to +x (socket in the upper block), −1: to −x. */
+  dir: number;
+  /** false: no position clears all keep-out areas; hit names the first obstacle. */
+  ok: boolean; hit: string;
+}
+/** Area a tab and its socket must stay clear of (model x/z), e.g. a hinge leaf or an axle lug. */
+export interface Keep { x0: number; x1: number; z0: number; z1: number; what: string }
+
+function tabShape(x: number, zc: number, h: number, style: string, dir: number) {
+  const X = (d: number) => x + dir * d;
+  if (style === 'dove') { const w2 = clamp(h * .11, 8, 24), w3 = w2 * 1.7, ln = clamp(h * .2, 18, 45); return { pts: [[x, zc - w2], [X(ln), zc - w3], [X(ln), zc + w3], [x, zc + w2]] as Poly, w2, w3, ln }; }
+  if (style === 'tenon') { const w2 = clamp(h * .18, 12, 45), ln = clamp(h * .22, 20, 50); return { pts: [[x, zc - w2], [X(ln), zc - w2], [X(ln), zc + w2], [x, zc + w2]] as Poly, w2, ln }; }
+  const rh = clamp(h * .16, 10, 30), w2 = rh * .55, ln = rh * .45, b = Math.asin(w2 / rh), hx = X(ln) + dir * rh * Math.cos(b);
+  const pts: Poly = [[x, zc - w2], [X(ln), zc - w2]];
+  for (let k = 1; k < 24; k++) { const f = -Math.PI + b + (2 * Math.PI - 2 * b) * k / 24; pts.push([hx + dir * rh * Math.cos(f), zc + rh * Math.sin(f)]); }
+  pts.push([X(ln), zc + w2], [x, zc + w2]);
+  return { pts, rh, w2, ln };
+}
+/** Why a tab does not fit: '' if it does, 'edge' if too little timber is left around it, else the keep-out it hits. */
+export function tabProblem(P: Poly, pts: Poly, keep: Keep[]): string {
+  const xs = pts.map(q => q[0]), zs = pts.map(q => q[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), m = clamp((z1 - z0) * .25, 10, 20);
+  for (let k = 0; k <= 8; k++) { const [lo, hi] = spanAt(P, x0 + (x1 - x0) * k / 8); if (z0 - m < lo || z1 + m > hi) return 'edge'; }
+  for (const r of keep) if (x0 < r.x1 && x1 > r.x0 && z0 < r.z1 && z1 > r.z0) return r.what;
+  return '';
+}
+/** Joint at the plumb split line x. Starts centred, pointing to +x; moves up/down in 2 mm steps and
+    flips direction until the tab keeps timber around it and clears every keep-out area. */
+export function tabAt(P: Poly, x: number, style: string, keep: Keep[] = []): Tab {
+  const [lo, hi] = spanAt(P, x), h = hi - lo, zc0 = (lo + hi) / 2;
+  const base = { x, h, lo, hi, style, w2: 0, w3: 0, ln: 0, rh: 0, pl: 0, ok: true, hit: '' };
+  if (style === 'butt') return { ...base, zc: zc0, pts: [], dir: 1, pl: Math.round(clamp(h * .8, 160, 320) / 10) * 10 };
+  let first: Tab | null = null;
+  for (let k = 0; k <= h / 4; k++) for (const sg of k ? [1, -1] : [1]) for (const dir of [1, -1]) {
+    const zc = zc0 + sg * k * 2, t: Tab = { ...base, zc, dir, ...tabShape(x, zc, h, style, dir) }, hit = tabProblem(P, t.pts, keep);
+    if (!hit) return t;
+    first ??= { ...t, ok: false, hit };
   }
-  return { x, zc, h, lo, hi, pts, style, w2: 0, w3: 0, ln: 0, rh: 0, pl: 0, ...o };
+  return first!;
 }
 function insertOnEdge(P: Poly, x: number, tab: Tab): Poly {
   for (let i = 0; i < P.length; i++) {
@@ -143,8 +169,8 @@ function insertOnEdge(P: Poly, x: number, tab: Tab): Poly {
   return P;
 }
 export interface Block { j: number; poly: Poly; lo: number; hi: number }
-export function makeBlocks(poly: Poly, splits: number[], style: string): { blocks: Block[]; tabs: Tab[] } {
-  const xs = [-Infinity, ...splits, Infinity], tabs = splits.map(x => tabAt(poly, x, style)), out: Block[] = [];
+export function makeBlocks(poly: Poly, splits: number[], style: string, keep: Keep[] = []): { blocks: Block[]; tabs: Tab[] } {
+  const xs = [-Infinity, ...splits, Infinity], tabs = splits.map(x => tabAt(poly, x, style, keep)), out: Block[] = [];
   for (let j = 0; j < xs.length - 1; j++) {
     let pc = clipX(poly, xs[j], xs[j + 1]);
     if (pc.length < 3) continue;
@@ -243,16 +269,6 @@ export function geom(p: Params) {
     const i = Math.floor(x / a) + 1, tr = treads[i - 1]; let z = i * s; if (ax && tr && inLug(tr, x)) z -= 2 * E; return z;
   } : botAt;
 
-  /* Split into blocks, both stringers at the same places */
-  const splits: number[] = [];
-  if (mod) {
-    const k = Math.max(1, p.kb);
-    for (let i = k; i <= n - 1; i += k) { const xs = i * a - p.f / 2; if (xs > xMin + 150 && xs < xMax - 150) splits.push(xs); }
-    if (splits.length && xMax - splits[splits.length - 1] < k * a * .45) splits.pop();
-  }
-  const { blocks, tabs } = makeBlocks(strPoly, splits, p.joint);
-  const { blocks: fBlocks, tabs: fTabs } = makeBlocks(fPoly, splits, p.joint);
-
   /* Pivots and motion */
   const pwOf = saw ? (tr: Tread): Pt => [p.t - E, tr.ztop - p.d + E] : (tr: Tread): Pt => [p.t, tr.ztop];
   const h: Pt = saw ? [c + 2 * E, p.d - 2 * E] : [c, -p.d];
@@ -266,6 +282,7 @@ export function geom(p: Params) {
 
   /* Gas springs */
   const gas = p.lift === 'gas', sw = 40;
+  const springAt = (i: number) => { const xs = i * a - sw / 2; return { xs, za: zbot(xs) + 40, zm: saw ? i * s + 40 : i * s + (s - p.d) / 2 }; };
   let slots: number[] = [];
   if (gas) {
     const m = n - 1, set = new Set<number>();
@@ -295,6 +312,34 @@ export function geom(p: Params) {
   }
   if (p.rail !== 'off') railPoly = [[xr0, zpt(xr0)], [xr0, zrt(xr0)], [xr1, zrt(xr1)], [xr1, zpt(xr1)]];
 
+  /* Split into blocks, both stringers at the same places: in the tread gaps, every kb steps,
+     but never through a spring bay or a handrail post (then one tread later or earlier, or none) */
+  const splits: number[] = [];
+  if (mod) {
+    const k = Math.max(1, p.kb), xAt = (i: number) => i * a - p.f / 2;
+    const blocked = (i: number) => slots.includes(i) || (p.rail === 'free' && posts.some(x => xAt(i) > x - 20 && xAt(i) < x + p.pw + 20));
+    let last = 0;
+    for (let i = k; i <= n - 1; i += k) {
+      const j = [i, i + 1, i - 1].find(j => j > last && j <= n - 1 && !blocked(j));
+      if (j === undefined) continue;
+      const xs = xAt(j); if (xs > xMin + 150 && xs < xMax - 150) { splits.push(xs); last = j; }
+    }
+    if (splits.length && xMax - splits[splits.length - 1] < k * a * .45) splits.pop();
+  }
+  /* Blocks: joints keep clear of hinge leaves, axle lugs, spring points and post bolts (+10 mm) */
+  const keepOut = (free: boolean) => {
+    const K: Keep[] = [], c = 10, add = (x0: number, x1: number, z0: number, z1: number, what: string) => K.push({ x0: x0 - c, x1: x1 + c, z0: z0 - c, z1: z1 + c, what });
+    for (const tr of treads) {
+      if (ax) { const z0 = free ? tr.ztop - 2 * E : tr.ztop - p.d; add(tr.x0, tr.x0 + lug, z0, z0 + 2 * E, 'axle'); add(tr.x1o - lug, tr.x1o, z0, z0 + 2 * E, 'axle'); }
+      else { const z = hingeZ(tr, free); add(tr.x0 + p.be, tr.x1 - p.be, free ? z : z - p.bl, free ? z + p.bl : z, 'hinge'); }
+    }
+    slots.forEach(i => { const sp = springAt(i), z = free ? sp.zm : sp.za; add(sp.xs - 20, sp.xs + 20, z - 20, z + 20, 'spring'); });
+    if (free && p.rail === 'free') posts.forEach(x => { const xc = x + p.pw / 2; [.3, .72].forEach(f => { const z = zpb(xc) + (fTopAt(xc) - zpb(xc)) * f; add(xc - 8, xc + 8, z - 8, z + 8, 'post'); }); });
+    return K;
+  };
+  const { blocks, tabs } = makeBlocks(strPoly, splits, p.joint, mod ? keepOut(false) : []);
+  const { blocks: fBlocks, tabs: fTabs } = makeBlocks(fPoly, splits, p.joint, mod ? keepOut(true) : []);
+
   /* Folded position */
   const tr0 = treads[0], P0 = pwOf(tr0);
   const treadFoldY = P0[0] - (tr0.ztop - p.d - P0[1]);
@@ -304,7 +349,6 @@ export function geom(p: Params) {
   const peakFold = freeTop + lift - p.H;
 
   /* Spring geometry */
-  const springAt = (i: number) => { const xs = i * a - sw / 2; return { xs, za: zbot(xs) + 40, zm: saw ? i * s + 40 : i * s + (s - p.d) / 2 }; };
   const e2 = (() => { const r = springAt(1); return r.zm - r.za; })();
   const ys0 = p.t + 20, ys1 = p.W - p.t - 20;
   const springVec = (th: number): Pt => { const [dy, dz] = delta(th); return [ys1 - ys0 + dy, e2 + dz]; };

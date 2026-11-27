@@ -194,9 +194,37 @@ svg.sv .axlept{fill:var(--sheet);stroke:var(--steel);stroke-width:2}
 svg.sv .steel{fill:var(--steel);fill-opacity:.35;stroke:var(--steel);stroke-width:1.2}
 svg.sv .bracket{fill:var(--steel);fill-opacity:.5;stroke:var(--ink);stroke-width:.8}
 svg.sv .blklbl{fill:var(--accent);font-family:var(--f-mono);font-weight:600;paint-order:stroke;stroke:var(--sheet);stroke-width:4px;stroke-linejoin:round}
+/* Print / PDF: A4 landscape, light colours, one plan or part per page */
+.print-head{display:none}
+.card header .pbtn{margin-left:4px}
+.card header h3+.pbtn{margin-left:auto}
+@page{size:A4 landscape;margin:10mm 12mm 14mm;
+  @bottom-left{content:"Klappstiegen-Planer";font:9px sans-serif;color:#666}
+  @bottom-right{content:counter(page) " / " counter(pages);font:9px sans-serif;color:#666}}
+@media print{
+  :root[data-theme="light"]{--paper:#fff;--sheet:#fff;--stage:#fff}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{padding:0;font-size:11px}
+  .wrap{max-width:none;gap:14px}
+  .print-head{display:block;font:500 11px var(--f-mono);color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:4px}
+  .topr,.types,.opts,.panel,.viewer,.pbtn,.hint{display:none!important}
+  .app,.plans,.cuts,.blk-grid{display:block}
+  section.block{break-before:page}
+  .card{break-before:page;break-inside:avoid;border:0;padding:0}
+  .plans>.card:first-child{break-before:auto}
+  .card svg.sv,#sec,#fold-v{max-height:140mm}
+  svg.chart{max-height:120mm}
+  .tbl-wrap,.vx-wrap{overflow:visible;max-height:none;border:0}
+  tr{break-inside:avoid}
+  body.print-one .wrap>:not(:has(.print-target)):not(.print-head),
+  body.print-one section>:not(:has(.print-target)):not(.print-target),
+  body.print-one .card:not(.print-target){display:none!important}
+  body.print-one section.block,body.print-one .card{break-before:auto}
+}
 </style>
 </head><body>
 <div class="wrap">
+  <div class="print-head" id="print-head"></div>
   <header class="top">
     <div>
       <h1 data-i="title">Klappstiegen-Planer</h1>
@@ -204,6 +232,7 @@ svg.sv .blklbl{fill:var(--accent);font-family:var(--f-mono);font-weight:600;pain
     </div>
     <div class="topr">
       <span class="stamp" id="stamp"></span>
+      <button class="btn ghost small" id="printAll" type="button" data-i="printAll"></button>
       <div class="seg" role="group" aria-label="Sprache / Language">
         <button type="button" data-lang="de" aria-pressed="true">DE</button><button type="button" data-lang="en" aria-pressed="false">EN</button>
       </div>
@@ -241,12 +270,12 @@ svg.sv .blklbl{fill:var(--accent);font-family:var(--f-mono);font-weight:600;pain
   <section class="block">
     <div class="sec-head"><h2 data-i="plans"></h2><p data-i="plansNote"></p></div>
     <div class="plans">
-      <article class="card"><header><h3 data-i="side"></h3></header><svg class="sv" id="side-v" role="img"></svg></article>
-      <article class="card"><header><h3 data-i="sec"></h3><span class="qty" id="sec-cap"></span></header><svg class="sv" id="sec" role="img"></svg>
+      <article class="card"><header><h3 data-i="side"></h3><button class="btn ghost small pbtn" type="button" data-i="print"></button></header><svg class="sv" id="side-v" role="img"></svg></article>
+      <article class="card"><header><h3 data-i="sec"></h3><span class="qty" id="sec-cap"></span><button class="btn ghost small pbtn" type="button" data-i="print"></button></header><svg class="sv" id="sec" role="img"></svg>
         <p class="cap" id="sec-note"></p></article>
-      <article class="card span"><header><h3 data-i="folded"></h3><span class="qty" id="fold-cap"></span></header><svg class="sv" id="fold-v" role="img"></svg>
+      <article class="card span"><header><h3 data-i="folded"></h3><span class="qty" id="fold-cap"></span><button class="btn ghost small pbtn" type="button" data-i="print"></button></header><svg class="sv" id="fold-v" role="img"></svg>
         <p class="cap" id="fold-note"></p></article>
-      <article class="card span"><header><h3 data-i="force"></h3><span class="qty" id="force-cap"></span></header>
+      <article class="card span"><header><h3 data-i="force"></h3><span class="qty" id="force-cap"></span><button class="btn ghost small pbtn" type="button" data-i="print"></button></header>
         <svg class="chart" id="force" role="img"></svg>
         <p class="cap" id="force-note"></p></article>
     </div>
