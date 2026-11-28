@@ -14,7 +14,7 @@ export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a
 export const NUM = {
   H: [2700, 1500, 5000], W: [800, 500, 1500], Lr: [3200, 800, 9000], n: [14, 3, 30], a: [245, 150, 400], f: [5, 0, 30],
   d: [40, 20, 80], t: [45, 25, 100], B: [300, 150, 600], ev: [40, 0, 150], kb: [2, 1, 8], oB: [30, 0, 600], oT: [300, 50, 1500],
-  hT: [300, 0, 1500], hE: [60, 0, 400], be: [15, 0, 80], bl: [30, 10, 60], dA: [16, 8, 30], nf: [2, 1, 4], rho: [470, 300, 1000],
+  hT: [300, 0, 1500], hE: [60, 0, 400], be: [15, 0, 80], bl: [30, 10, 60], dA: [8, 6, 30], dL: [10, 0, 40], nf: [2, 1, 4], rho: [470, 300, 1000],
   Hh: [900, 700, 1200], hh: [50, 30, 100], hw: [50, 30, 100], pw: [60, 40, 140], pp: [60, 40, 140], ps: [1300, 500, 2500],
   gapW: [60, 30, 150], bs: [1000, 400, 1500], slab: [250, 0, 500],
 } satisfies Record<string, [number, number, number]>;
@@ -203,7 +203,8 @@ export function geom(p: Params) {
   const D = a - p.f, hl = D - 2 * p.be;
   const treads: Tread[] = [];
   for (let i = 1; i <= n - 1; i++) treads.push({ i, x0: (i - 1) * a, x1: i * a - p.f, x1o: i * a - p.f, ztop: i * s });
-  const E = ax ? Math.round(p.dA / 2 + 10) : 0, lug = Math.round(clamp(D * .22, 30, 90));
+  // axle stairs: the tenon is the full tread end, rounded around the axle in the middle of the tread thickness
+  const E = ax ? p.d / 2 : 0, boreT = ax ? Math.max(p.dL, p.dA + .5) : 0, lug = Math.round(clamp(D * .22, 30, 90));
   const inLug = (tr: Tread, x: number) => x < tr.x0 + lug || x > tr.x1o - lug; // the back lug runs through to the next riser: no slit
   const xE = p.endT === 'rest' ? L + p.oT : L, zCap = p.endT === 'rest' ? p.H + p.hT : p.H;
   const B0 = (x: number) => Math.max(zbot(x), 0);
@@ -421,7 +422,7 @@ export function geom(p: Params) {
   const maxW = mod ? Math.max(...blocks.map(b => blen(b, SW))) : SW.Lb, maxF = mod ? Math.max(...fBlocks.map(b => blen(b, SF))) : SF.Lb;
 
   return {
-    p, n, s, a, ta, al, ca, sa, faceB, t: p.t, W: p.W, d: p.d, saw, ax, mod, L, c, lt, Bv, znose, evE, topLine, zbot, D, hl, treads, E, lug,
+    p, n, s, a, ta, al, ca, sa, faceB, boreT, t: p.t, W: p.W, d: p.d, saw, ax, mod, L, c, lt, Bv, znose, evE, topLine, zbot, D, hl, treads, E, lug,
     xE, zCap, xb, strPoly, fPoly, xMin, xMax, zMaxStr, zMaxF, topAt, botAt, fTopAt, fBotAt, splits, blocks, tabs, fBlocks, fTabs,
     pwOf, h, pfOf, delta, lift, shift, hingeZ, axleZ, gas, sw, slots, rail: p.rail, zrt, hv, zpt, zpb, posts, brackets, railPoly,
     Lp, postSpacing, postPoly, xr0, xr1, yr0, yr1, treadFoldY, wTot, depthFold, freeTop, peakFold, springAt, e2, ys0, ys1,

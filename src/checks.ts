@@ -1,6 +1,6 @@
 /* Key figures and plausibility checks. */
 import { D2R, type Geom } from './geometry';
-import { $, L, mm, d1, d2 } from './app';
+import { $, L, mm, mmx, d1, d2 } from './app';
 
 export function renderFigures(g: Geom) {
   const p = g.p, al = g.al / D2R, sm = 2 * g.s + g.a;
@@ -52,9 +52,9 @@ export function renderFigures(g: Geom) {
       : L(`Scharnierlappen ${mm(p.bl)} mm ist zu breit für die Stufenstirn (${mm(p.d)} mm). Lappen schmäler oder Stufe dicker.`, `Hinge leaf ${mm(p.bl)} mm is too wide for the tread end (${mm(p.d)} mm). Use a narrower leaf or a thicker tread.`));
     else add(p.bl <= (g.Bv - g.s) * g.ca - 20 ? 'ok' : 'warn', L(`Lappen ${mm(p.bl)} mm an der Innenseite der Wangen.`, `Leaf ${mm(p.bl)} mm on the inner face of the stringers.`));
   } else {
-    const wall = p.t - g.E - p.dA / 2;
-    add(wall >= 8 ? 'ok' : wall >= 4 ? 'warn' : 'bad', L(`Holz hinter der Achse ${d1(wall)} mm (Wangendicke ${mm(p.t)} − ${g.E} − Ø/2)${wall < 8 ? ': dickere Platte oder dünnere Achse' : ''}.`, `Timber behind the axle ${d1(wall)} mm (stringer ${mm(p.t)} − ${g.E} − Ø/2)${wall < 8 ? ': thicker sheet or thinner axle' : ''}.`));
-    add(2 * g.E <= p.d - 6 ? 'ok' : 'bad', L(`Zapfen ${2 * g.E} mm hoch in ${mm(p.d)} mm Stufendicke${2 * g.E > p.d - 6 ? ': Achse dünner oder Platte dicker' : ''}.`, `Tenon ${2 * g.E} mm high in a ${mm(p.d)} mm tread${2 * g.E > p.d - 6 ? ': thinner axle or thicker sheet' : ''}.`));
+    const wall = p.t - g.E - p.dA / 2, rim = g.E - g.boreT / 2;
+    add(wall >= 8 ? 'ok' : wall >= 4 ? 'warn' : 'bad', L(`Holz hinter der Achse in der Knagge ${d1(wall)} mm${wall < 8 ? ': dickere Platte oder dünnere Achse' : ''}.`, `Timber behind the axle in the lug ${d1(wall)} mm${wall < 8 ? ': thicker sheet or thinner axle' : ''}.`));
+    add(rim >= 8 ? 'ok' : rim >= 5 ? 'warn' : 'bad', L(`Zapfen über die ganze Stufendicke, rund mit R ${mmx(g.E)} um die Achse: ${d1(rim)} mm Holz um die ${p.dL > 0 ? 'Lagerbohrung' : 'Bohrung'} Ø ${mmx(g.boreT)}${rim < 8 ? ': dickere Platte oder kleineres Lager' : ''}.`, `Tenon over the full tread thickness, rounded R ${mmx(g.E)} around the axle: ${d1(rim)} mm of timber around the ${p.dL > 0 ? 'bearing bore' : 'bore'} Ø ${mmx(g.boreT)}${rim < 8 ? ': thicker sheet or smaller bearing' : ''}.`));
     add(g.D - 2 * g.lug - 6 >= 40 ? 'ok' : 'bad', L(`Zapfen ${mm(g.D - 2 * g.lug - 6)} mm lang zwischen Knaggen à ${g.lug} mm.`, `Tenon ${mm(g.D - 2 * g.lug - 6)} mm long between lugs of ${g.lug} mm.`));
   }
   add(p.f >= 3 ? 'ok' : 'warn', L(`Stufenfuge ${mm(p.f)} mm. Geklappt stoßen die Stufen hier aneinander.`, `Tread gap ${mm(p.f)} mm. When folded the treads meet here.`));

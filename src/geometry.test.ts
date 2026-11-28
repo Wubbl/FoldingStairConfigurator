@@ -201,3 +201,13 @@ it('modular splits stay inside both stringers when the outer one rests on the up
     for (const x of g.splits) for (const P of [g.strPoly, g.fPoly]) expect(Math.max(...P.map(q => q[0])) - x).toBeGreaterThan(150);
   }
 });
+
+it('axle tenon spans the full tread thickness, both axles mid-thickness at the same height', () => {
+  const g = make('axle', { t: '45', dA: '8', dL: '10', rail: 'off' }), tr = g.treads[2];
+  expect(g.E).toBe(22.5);
+  expect(g.pwOf(tr)[1]).toBeCloseTo(tr.ztop - 22.5, 9);
+  expect(g.pfOf(tr)[1]).toBeCloseTo(tr.ztop - 22.5, 9);
+  expect(g.boreT).toBe(10);
+  expect(make('axle', { dA: '8', dL: '0' }).boreT).toBe(8.5); // no bearing: axle + 0.5
+  expect(g.depthFold).toBeCloseTo(45, 9); // still folds flat into the sheet thickness
+});

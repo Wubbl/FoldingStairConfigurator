@@ -64,7 +64,8 @@ const FORM: { g: [string, string]; show?: Show; f: Field[] }[] = [
     { k: 'be', lab: ['Abstand zu Stufenkanten', 'Distance to tread edges'], sm: ['vorne und hinten', 'front and back'], u: 'mm' },
     { k: 'bl', lab: ['Lappenbreite', 'Leaf width'], sm: ['je Lappen, ab Bandachse', 'per leaf, from the knuckle'], u: 'mm' }] },
   { g: ['Achsen', 'Axles'], show: p => p.type === 'axle', f: [
-    { k: 'dA', lab: ['Achsdurchmesser', 'Axle diameter'], sm: ['Rundstahl, je Stufe zwei Achsen', 'round steel bar, two per tread'], u: 'mm' }] },
+    { k: 'dA', lab: ['Achsdurchmesser', 'Axle diameter'], sm: ['Rundstahl, je Stufe zwei, stramm in den Knaggen', 'round steel bar, two per tread, tight in the lugs'], u: 'mm' },
+    { k: 'dL', lab: ['Lager Außen-Ø', 'Bearing outer Ø'], sm: ['Gleitlager im Zapfen, 0 = ohne (Achse + 0,5)', 'plain bearing in the tenon, 0 = none (axle + 0.5)'], u: 'mm', st: .5 }] },
   { g: ['Gasdruckfedern', 'Gas springs'], show: p => p.lift === 'gas', f: [
     { k: 'nf', lab: ['Anzahl Federn', 'Number of springs'], u: ['Stk', 'pcs'] }] },
   { g: ['Handlauf', 'Handrail'], show: p => p.rail !== 'off', f: [

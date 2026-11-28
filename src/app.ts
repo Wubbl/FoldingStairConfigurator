@@ -10,6 +10,8 @@ const loc = () => S.lang === 'en' ? 'en-GB' : 'de-AT';
 export const mm = (v: number) => Math.round(v).toLocaleString(loc());
 export const d1 = (v: number) => v.toLocaleString(loc(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const d2 = (v: number) => v.toLocaleString(loc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** mm, with one decimal only when needed (e.g. 22,5). */
+export const mmx = (v: number) => Math.abs(v - Math.round(v)) < 1e-9 ? mm(v) : d1(v);
 export const L = (de: string, en: string) => S.lang === 'en' ? en : de;
 export const pick = (x: Txt): string => { if (typeof x === 'function') x = x(); return Array.isArray(x) ? (S.lang === 'en' ? x[1] : x[0]) : (x ?? ''); };
 export const STK = () => L('Stk', 'pcs');
