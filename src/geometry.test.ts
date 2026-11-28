@@ -35,7 +35,7 @@ describe('parameters', () => {
   });
   it('cut-out types use the sheet thickness for treads', () => {
     for (const t of ['saw', 'axle'] as const) { const p = readParams({ ...defaultInputs(), endB: 'square' }, t); expect(p.d).toBe(p.t); expect(p.endB).toBe('plumb'); }
-    expect(readParams({ ...defaultInputs(), endB: 'point', hB: '80' }, 'straight')).toMatchObject({ endB: 'slope', hB: 0 });
+    for (const endB of ['point', 'slope']) expect(readParams({ ...defaultInputs(), endB }, 'straight').endB).toBe('plumb');
   });
   it('optimiseRisers lands near 2r + g = 630', () => {
     const { n } = optimiseRisers(2700, 'room', 3200), s = 2700 / n, a = 3200 / (n - 1);
@@ -169,12 +169,20 @@ describe('stringer ends', () => {
     expect(near(P, g.xE, g.p.H)).toBe(true);
     expect(Math.max(...P.map(q => q[0]))).toBeCloseTo(g.xE, 6); // bearing length exactly oT, nothing beyond
   });
-  it.each(TYPES)('%s: slope down to the floor ends in a plumb face of the given height', type => {
-    for (const P of [make(type, { endB: 'slope', hB: '60' }).fPoly, ...(type === 'straight' ? [] : [make(type, { endB: 'slope', hB: '60' }).strPoly])]) {
-      const x0 = Math.min(...P.map(q => q[0])), front = P.filter(q => Math.abs(q[0] - x0) < .5).map(q => q[1]).sort((u, v) => u - v);
-      expect(front[0]).toBeCloseTo(0, 6);
-      expect(front.at(-1)).toBeCloseTo(60, 6);
-    }
+  it.each(TYPES)('%s: one plumb front line for both stringers at the bottom', type => {
+    const g = make(type, { oB: '100' }), xMin = (P: [number, number][]) => Math.min(...P.map(q => q[0]));
+    expect(xMin(g.strPoly)).toBeCloseTo(-100, 6);
+    expect(xMin(g.fPoly)).toBeCloseTo(-100, 6);
+    const face = (P: [number, number][]) => Math.max(...P.filter(q => Math.abs(q[0] + 100) < .5).map(q => q[1]));
+    expect(face(g.strPoly)).toBeCloseTo(g.faceB[0], 6);
+    expect(face(g.fPoly)).toBeCloseTo(g.faceB[1], 6);
+    if (g.saw) expect(g.faceB[1]).toBeGreaterThan(g.faceB[0]); // the outer stringer's top edge is higher
+  });
+  it.each(TYPES)('%s: a stringer whose top line reaches the floor first ends in a point there', type => {
+    const g = make(type, { oB: '600' });
+    expect(g.faceB[0]).toBeCloseTo(0, 6);
+    expect(Math.min(...g.strPoly.map(q => q[1]))).toBeGreaterThanOrEqual(-1e-9);
+    expect(Math.min(...g.fPoly.map(q => q[1]))).toBeGreaterThanOrEqual(-1e-9);
   });
   it('axle lugs have no slit at the tread gap and blocks split on the riser line', () => {
     const g = make('axle', { build: 'mod' });

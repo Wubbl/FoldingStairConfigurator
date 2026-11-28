@@ -20,7 +20,6 @@ try {
     }
   }
 } catch { /* private mode etc. */ }
-if (V.endB === 'point') { V.endB = 'slope'; V.hB = '0'; } // renamed option
 function save() { try { localStorage.setItem(KEY, JSON.stringify({ lang: S.lang, type: S.type, V })); } catch { /* ignore */ } }
 
 const isSaw = () => S.type !== 'straight';
@@ -32,7 +31,7 @@ const BAR: Field[] = [
   { k: 'joint', lab: ['Blockverbindung', 'Block joint'], sel: [['puzzle', ['Puzzle, rund (Fräse)', 'Puzzle, round (CNC)']], ['dove', ['Schwalbenschwanz', 'Dovetail']], ['tenon', ['Rechteckzapfen', 'Square tenon']], ['butt', ['Gerader Stoß + Lasche', 'Butt joint + splice plate']]], show: p => p.build === 'mod' },
   { k: 'wall', lab: ['Wand in Gehrichtung', 'Wall when walking up'], sel: [['rechts', ['rechts', 'right']], ['links', ['links', 'left']]] },
   { k: 'rail', lab: ['Handlauf', 'Handrail'], sel: [['off', ['ohne', 'none']], ['free', ['Freiwange, klappt mit', 'outer stringer, folds']], ['wall', ['Wand, fest', 'wall, fixed']]] },
-  { k: 'endB', lab: ['Wangenende unten', 'Stringer end, bottom'], sel: [['plumb', ['lotrecht + Bodenschnitt', 'plumb + floor cut']], ['slope', ['Neigung bis zum Boden', 'slope down to the floor']], ['square', ['rechtwinkelig zur Wange', 'square to stringer'], () => !isSaw()]] },
+  { k: 'endB', lab: ['Wangenende unten', 'Stringer end, bottom'], sel: [['plumb', ['lotrecht + Bodenschnitt', 'plumb + floor cut']], ['square', ['rechtwinkelig zur Wange', 'square to stringer']]], show: p => p.type === 'straight' },
   { k: 'endT', lab: ['Freiwange oben', 'Outer stringer, top'], sel: [['edge', ['an der Deckenkante', 'at the slab edge']], ['rest', ['auf die Decke aufgelegt', 'resting on the upper floor']]] },
   { k: 'cutT', lab: ['Endschnitt oben', 'Top end cut'], sel: [['heel', ['schräg + lotrechtes Ende', 'angled + plumb end']], ['plumb', ['lotrecht', 'plumb']], ['square', ['rechtwinkelig zur Wange', 'square to stringer']]], show: p => p.endT === 'rest' },
   { k: 'lift', lab: ['Hebehilfe', 'Lift assist'], sel: [['none', ['ohne', 'none']], ['gas', ['Gasdruckfedern', 'gas springs']]] },
@@ -57,8 +56,7 @@ const FORM: { g: [string, string]; show?: Show; f: Field[] }[] = [
     { k: 'ev', lab: ['Wange über Stufenkante', 'Stringer above nosing'], sm: ['lotrecht gemessen', 'measured plumb'], u: 'mm', st: 5, show: p => p.type === 'straight' },
     { k: 'rho', lab: ['Holzdichte kg/m³', 'Timber density kg/m³'], sm: ['Fichte ≈ 470, Birke-Multiplex ≈ 680', 'spruce ≈ 470, birch ply ≈ 680'], st: 10 }] },
   { g: ['Wangenenden', 'Stringer ends'], f: [
-    { k: 'oB', lab: () => isSaw() ? ['Fuß Freiwange vor 1. Stufe', 'Outer stringer foot before 1st riser'] : ['Vorstand vor 1. Stufe', 'Projection before 1st nosing'], u: 'mm', st: 5, show: p => p.endB !== 'slope' },
-    { k: 'hB', lab: ['Stirnseite unten', 'End face, bottom'], sm: ['lotrecht ab Boden, trägt die Last', 'plumb from the floor, takes the load'], u: 'mm', st: 5, show: p => p.endB === 'slope' },
+    { k: 'oB', lab: ['Vorstand vor 1. Stufe', 'Projection before 1st riser'], sm: ' ', u: 'mm', st: 5 },
     { k: 'oT', lab: ['Überstand über Deckenkante', 'Extension past slab edge'], sm: ['waagrecht, liegt auf der Decke auf', 'horizontal, bears on the upper floor'], u: 'mm', st: 10, show: p => p.endT === 'rest' },
     { k: 'hE', lab: ['Stirnseite oben', 'End face, top'], sm: ['lotrecht über FFB oben', 'plumb above the upper floor'], u: 'mm', st: 5, show: p => p.endT === 'rest' && p.cutT === 'heel' },
     { k: 'hT', lab: ['Höhe über FFB oben max.', 'Max. height above upper floor'], sm: ['darüber waagrecht abgeschnitten', 'cut level above this'], u: 'mm', st: 10, show: p => p.endT === 'rest' }] },
@@ -131,6 +129,9 @@ function syncMode() {
 function update() {
   const p = readParams(V, S.type); applyVis(p); G = geom(p); syncMode();
   $('intro').textContent = pick(INTRO[S.type]);
+  // one front line for both stringers: show the face heights it gives
+  const smB = document.querySelector('label[for="oB"] small'), [fw, ff] = G.faceB.map(v => Math.round(v).toLocaleString(S.lang === 'en' ? 'en-GB' : 'de-AT'));
+  if (smB) smB.textContent = p.endB === 'square' && !G.saw ? L('rechtwinkelig abgeschnitten', 'cut square') : G.saw ? L(`Stirnseite: Wandwange ${fw}, Freiwange ${ff} mm`, `End face: wall stringer ${fw}, outer stringer ${ff} mm`) : L(`Stirnseite ${fw} mm (0 = spitz)`, `End face ${fw} mm (0 = pointed)`);
   renderCuts(G); renderBlocks(G); renderFigures(G); viewer?.setModel(G); renderSide(G); renderSection(G); renderFold(G); renderForce(G);
   $('play').textContent = S.theta < 45 ? L('Hochklappen', 'Fold up') : L('Abklappen', 'Fold down');
   save();

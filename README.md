@@ -26,8 +26,9 @@ Options for every type: one-piece or modular stringers (blocks with puzzle, dove
 to fit a 2500 × 1250 sheet or a small CNC bed), wall on the left or right, handrail on the outer stringer, on the
 wall or none, and optional gas springs with spring force and stroke.
 
-Stringer ends: at the bottom either a plumb cut with a floor cut, or the stringer's slope running on down to the floor
-with a plumb end face of a given height that carries the load (straight stringers can also be cut square). At the
+Stringer ends: at the bottom both stringers end on one plumb line a given distance before the first riser, with a
+floor cut; each end face height follows from that and is shown next to the input (a stringer whose top edge reaches
+the floor first ends in a point there; straight stringers can also be cut square). At the
 top the wall stringer always ends at the slab edge, since it is anchored to the wall. The outer stringer either ends
 there too or rests on the upper floor, cut plumb, square to the stringer, or angled down to a plumb end face of a
 given height. Axle lugs run through to the next riser, so there are no thin slits to cut.

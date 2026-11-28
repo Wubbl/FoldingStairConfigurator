@@ -13,8 +13,8 @@ export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a
 /** [default, min, max] */
 export const NUM = {
   H: [2700, 1500, 5000], W: [800, 500, 1500], Lr: [3200, 800, 9000], n: [14, 3, 30], a: [245, 150, 400], f: [5, 0, 30],
-  d: [40, 20, 80], t: [45, 25, 100], B: [300, 150, 600], ev: [40, 0, 150], kb: [2, 1, 8], oB: [30, 0, 300], oT: [300, 50, 1500],
-  hT: [300, 0, 1500], hB: [50, 0, 300], hE: [60, 0, 400], be: [15, 0, 80], bl: [30, 10, 60], dA: [16, 8, 30], nf: [2, 1, 4], rho: [470, 300, 1000],
+  d: [40, 20, 80], t: [45, 25, 100], B: [300, 150, 600], ev: [40, 0, 150], kb: [2, 1, 8], oB: [30, 0, 600], oT: [300, 50, 1500],
+  hT: [300, 0, 1500], hE: [60, 0, 400], be: [15, 0, 80], bl: [30, 10, 60], dA: [16, 8, 30], nf: [2, 1, 4], rho: [470, 300, 1000],
   Hh: [900, 700, 1200], hh: [50, 30, 100], hw: [50, 30, 100], pw: [60, 40, 140], pp: [60, 40, 140], ps: [1300, 500, 2500],
   gapW: [60, 30, 150], bs: [1000, 400, 1500], slab: [250, 0, 500],
 } satisfies Record<string, [number, number, number]>;
@@ -46,7 +46,7 @@ export function readParams(V: Inputs, type: StairType): Params {
   if (p.mode === 'room') p.a = clamp(p.Lr / (p.n - 1), 100, 500);
   p.f = Math.min(p.f, p.a - 50); p.be = Math.min(p.be, (p.a - p.f) / 3);
   p.mirror = p.wall === 'links';
-  if (p.endB === 'point') { p.endB = 'slope'; p.hB = 0; } // older saved value: pointed = slope with no end face
+  if (p.endB === 'point' || p.endB === 'slope') p.endB = 'plumb'; // older saved values: same cut, now set by oB
   if (p.type !== 'straight') { p.d = p.t; if (p.endB === 'square') p.endB = 'plumb'; } // from one sheet: tread as thick as the stringer
   return p;
 }
@@ -208,6 +208,9 @@ export function geom(p: Params) {
   const xE = p.endT === 'rest' ? L + p.oT : L, zCap = p.endT === 'rest' ? p.H + p.hT : p.H;
   const B0 = (x: number) => Math.max(zbot(x), 0);
   const xb = (Bv - off0) / ta;
+  /** Bottom end: one plumb front cut oB before the first riser for both stringers, but no further than where
+      the stringer's top line z = z0 + x·ta reaches the floor (then it ends in a point). */
+  const front = (z0: number) => Math.max(-p.oB, -z0 / ta);
   /** 'heel' top cut: square to the stringer from the top edge down to a plumb end face hE above the upper floor.
       Returns the corner on the top edge, or null if the top edge is already lower. */
   const heel = (zTop: number, zBot: number): Pt | null => {
@@ -221,9 +224,8 @@ export function geom(p: Params) {
     const xEnd = rest ? xE : L, cap = rest ? zCap : p.H, top: Poly = [], bot: Poly = [];
     let xS: number, zS: number;
     const xF0 = -p.oB;
-    if (p.endB === 'slope') { const xF = Math.min((p.hB - off0) / ta, -20); top.push([xF, topLine(xF)]); xS = xF; zS = 0; }
-    else if (p.endB === 'square') { const Q: Pt = [xF0, topLine(xF0)], lf = Q[1] / ca, l = Math.min(lf, p.B); top.push(Q); xS = Q[0] + l * sa; zS = Math.max(0, Q[1] - l * ca); }
-    else { top.push([xF0, topLine(xF0)]); xS = xF0; zS = B0(xF0); }
+    if (p.endB === 'square') { const Q: Pt = [xF0, topLine(xF0)], lf = Q[1] / ca, l = Math.min(lf, p.B); top.push(Q); xS = Q[0] + l * sa; zS = Math.max(0, Q[1] - l * ca); }
+    else { const xF = front(off0); top.push([xF, topLine(xF)]); xS = xF; zS = B0(xF); }
     top.push([xEnd, topLine(xEnd)]);
     bot.push([xS, zS]);
     if (xb > xS + .5 && xb < Math.min(xEnd, L) - .5) bot.push([xb, 0]);
@@ -248,7 +250,7 @@ export function geom(p: Params) {
     // notch top = underside of the tread; with axles, lugs at front and back
     const top: Poly = [], bot: Poly = [];
     let xS = 0, zS = B0(0);
-    if (p.endB === 'slope') { const xF = (p.hB - off0) / ta; if (xF < -.5) { top.push([xF, topLine(xF)]); xS = xF; zS = 0; } }
+    const xF = front(off0); if (xF < -.5) { top.push([xF, topLine(xF)]); xS = xF; zS = 0; }
     for (const tr of treads) {
       const i = tr.i, zt = tr.ztop - p.d;
       if (ax) { const zl = zt + 2 * E; top.push([tr.x0, zl], [tr.x0 + lug, zl], [tr.x0 + lug, zt], [tr.x1o - lug, zt], [tr.x1o - lug, zl], [i * a, zl]); }
@@ -265,7 +267,7 @@ export function geom(p: Params) {
   let fPoly: Poly;
   if (!saw) fPoly = straightPoly(true);
   else {
-    const xF = p.endB === 'slope' ? Math.min(-20, (p.hB - Bv) / ta) : -Math.max(20, p.oB), und: Poly = [[xF, 0], [0, 0]];
+    const xF = front(Bv), und: Poly = [[xF, 0], [0, 0]];
     for (const tr of treads) {
       const i = tr.i, zu = tr.ztop;
       if (ax) { const zl = zu - 2 * E; und.push([tr.x0, zl], [tr.x0 + lug, zl], [tr.x0 + lug, zu], [tr.x1o - lug, zu], [tr.x1o - lug, zl], [i * a, zl]); }
@@ -280,6 +282,8 @@ export function geom(p: Params) {
     fPoly = dedupe(clipHalf(und.concat(tops), q => zCap - q[1], q => [q[0], zCap]));
   }
   const xs_ = (P: Poly) => P.map(q => q[0]), zs_ = (P: Poly) => P.map(q => q[1]);
+  /** Height of the plumb front face at the bottom: [wall stringer, outer stringer] (equal for straight stringers). */
+  const faceB: Pt = p.endB === 'square' && !saw ? [0, 0] : [topLine(front(off0)), saw ? fTopL(front(Bv)) : topLine(front(off0))];
   const xMin = Math.min(...xs_(strPoly), ...xs_(fPoly)), xMax = Math.max(...xs_(strPoly), ...xs_(fPoly));
   const zMaxStr = Math.max(...zs_(strPoly)), zMaxF = Math.max(...zs_(fPoly));
   const topAtCap = (cap: number) => (x: number) => {
@@ -417,7 +421,7 @@ export function geom(p: Params) {
   const maxW = mod ? Math.max(...blocks.map(b => blen(b, SW))) : SW.Lb, maxF = mod ? Math.max(...fBlocks.map(b => blen(b, SF))) : SF.Lb;
 
   return {
-    p, n, s, a, ta, al, ca, sa, t: p.t, W: p.W, d: p.d, saw, ax, mod, L, c, lt, Bv, znose, evE, topLine, zbot, D, hl, treads, E, lug,
+    p, n, s, a, ta, al, ca, sa, faceB, t: p.t, W: p.W, d: p.d, saw, ax, mod, L, c, lt, Bv, znose, evE, topLine, zbot, D, hl, treads, E, lug,
     xE, zCap, xb, strPoly, fPoly, xMin, xMax, zMaxStr, zMaxF, topAt, botAt, fTopAt, fBotAt, splits, blocks, tabs, fBlocks, fTabs,
     pwOf, h, pfOf, delta, lift, shift, hingeZ, axleZ, gas, sw, slots, rail: p.rail, zrt, hv, zpt, zpb, posts, brackets, railPoly,
     Lp, postSpacing, postPoly, xr0, xr1, yr0, yr1, treadFoldY, wTot, depthFold, freeTop, peakFold, springAt, e2, ys0, ys1,
