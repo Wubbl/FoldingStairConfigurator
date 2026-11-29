@@ -188,8 +188,8 @@ export function renderSection(g: Geom) {
   K.pline(arc, 'path');
   const { dy, dz } = parts(cs, sn);
   if (g.gas && g.slots.length) {
-    const j = g.slots.reduce((b, x) => Math.abs(x - i) < Math.abs(b - i) ? x : b, g.slots[0]), sp = g.springAt(j), sh = (i - j) * g.s;
-    const A = T(g.ys0, sp.za + sh), B = T(g.ys1 + dy, sp.zm + sh + dz), ln = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, lb = Math.min(ln, Math.max(60, g.L0 - 90));
+    const j = g.slots.reduce((b, x) => Math.abs(x - i) < Math.abs(b - i) ? x : b, g.slots[0]), sh = (i - j) * g.s;
+    const q = g.springPose(j, th), A = T(q.A[0], q.A[1] + sh), B = T(q.B[0], q.B[1] + sh), ln = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, lb = Math.min(ln, Math.max(60, g.L0 - 90));
     const Bb: Pt = [A[0] + (B[0] - A[0]) * lb / ln, A[1] + (B[1] - A[1]) * lb / ln];
     K.line(A, Bb, 'gasbody'); K.line(Bb, B, 'gasrod'); K.circle(A, fs * .2, 'gaspt'); K.circle(B, fs * .2, 'gaspt');
     K.text([(A[0] + Bb[0]) / 2, (A[1] + Bb[1]) / 2 - fs * .9], L(`Gasdruckfeder (Stufe ${j})`, `Gas spring (tread ${j})`), { k: .7, cls: 'muted' });

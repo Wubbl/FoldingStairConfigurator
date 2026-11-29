@@ -80,6 +80,28 @@ describe.each(TYPES)('%s stair', type => {
     expect(gs.handMaxGas).toBeLessThan(gs.handMaxNo);
     expect(gs.L90).toBeGreaterThan(gs.L0);
   });
+  it('gas spring on the tread: short spring, more force, still helps; rod point turns with the tread', () => {
+    const gl = make(type, { lift: 'gas' }), gt = make(type, { lift: 'gas', gm: 'tread' });
+    expect(gt.aIn).toBe(true); expect(gt.gdE).toBeLessThanOrEqual(gt.gdMax);
+    expect(make(type, { lift: 'gas', gm: 'tread', gd: String(Math.ceil(gt.gdMax) + 20) }).aIn).toBe(false);
+    expect(gt.L0).toBeLessThan(gl.L0 / 2);
+    expect(gt.stroke).toBeLessThan(gl.stroke);
+    expect(gt.P1).toBeGreaterThan(gl.P1);
+    expect(gt.handMaxGas).toBeLessThan(gt.handMaxNo / 2);
+    const P = gt.pwOf(gt.treads[0]), r = (th: number) => { const B = gt.springPose(1, th).B; return Math.hypot(B[0] - P[0], B[1] - P[1]); };
+    expect(r(Math.PI / 2)).toBeCloseTo(r(0), 9);
+    expect(gt.springPose(1, 1).A).toEqual(gt.springAt(1).A);
+  });
+  it('catalogue spring: rigid extension and stroke reserve', () => {
+    const g0 = make(type, { lift: 'gas' }), gS = Math.ceil(g0.stroke / 10) * 10 + 20, gR = 450;
+    const c = make(type, { lift: 'gas', gS: String(gS), gR: String(gR) });
+    expect(c.cat).toBe(true);
+    expect(c.ext).toBeCloseTo(c.L0 - gR - 10, 9);
+    expect(c.reserve).toBeCloseTo(gR + c.ext + gS - c.L90, 9);
+    expect(c.reserve).toBeGreaterThan(0);
+    expect(make(type, { lift: 'gas', gS: String(Math.floor(g0.stroke) - 20), gR: String(gR) }).reserve).toBeLessThan(0);
+    expect(make(type, { lift: 'gas', gS: '300' }).cat).toBe(false);
+  });
   it.each(['puzzle', 'dove', 'tenon', 'butt'])('modular blocks (%s) keep the stringer area', joint => {
     const m = make(type, { build: 'mod', joint, kb: '3' });
     expect(m.splits.length).toBeGreaterThan(0);

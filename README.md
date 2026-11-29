@@ -26,6 +26,12 @@ Options for every type: one-piece or modular stringers (blocks with puzzle, dove
 to fit a 2500 × 1250 sheet or a small CNC bed), wall on the left or right, handrail on the outer stringer, on the
 wall or none, and optional gas springs with spring force and stroke.
 
+Gas springs: the rod end goes either on the outer stringer (long spring, about as long as the stair is wide, low force)
+or on a bracket at the end of a tread, a lever length from its wall-side pivot (short spring, more force through that
+tread's hinges). The cylinder point then defaults to as deep as the wall stringer allows. Enter a catalogue spring
+(stroke and retracted length) and the planner works out the rigid extension to the installed length and checks the
+stroke reserve.
+
 Stringer ends: at the bottom both stringers end on one plumb line a given distance before the first riser, with a
 floor cut; each end face height follows from that and is shown next to the input (a stringer whose top edge reaches
 the floor first ends in a point there; straight stringers can also be cut square). At the

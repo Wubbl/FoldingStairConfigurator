@@ -70,7 +70,12 @@ const FORM: { g: [string, string]; show?: Show; f: Field[] }[] = [
     { k: 'dA', lab: ['Achsdurchmesser', 'Axle diameter'], sm: ['Rundstahl, je Stufe zwei, stramm in den Knaggen', 'round steel bar, two per tread, tight in the lugs'], u: 'mm' },
     { k: 'dL', lab: ['Lager Außen-Ø', 'Bearing outer Ø'], sm: ['Gleitlager im Zapfen, 0 = ohne (Achse + 0,5)', 'plain bearing in the tenon, 0 = none (axle + 0.5)'], u: 'mm', st: .5 }] },
   { g: ['Gasdruckfedern', 'Gas springs'], show: p => p.lift === 'gas', f: [
-    { k: 'nf', lab: ['Anzahl Federn', 'Number of springs'], u: ['Stk', 'pcs'] }] },
+    { k: 'nf', lab: ['Anzahl Federn', 'Number of springs'], u: ['Stk', 'pcs'] },
+    { k: 'gm', lab: ['Kolbenstange an', 'Rod end on'], sel: [['free', ['Freiwange (lange Feder)', 'outer stringer (long spring)']], ['tread', ['Stufe (kurze Feder)', 'tread (short spring)']]] },
+    { k: 'gl', lab: ['Hebel an der Stufe', 'Lever on the tread'], sm: ['waagrecht ab Drehachse an der Wand', 'horizontal from the wall-side pivot'], u: 'mm', st: 10, show: p => p.gm === 'tread' },
+    { k: 'gd', lab: ['Zylinderpunkt unter Drehachse', 'Cylinder point below pivot'], sm: ['lotrecht, 0 = so tief wie die Wandwange erlaubt', 'plumb, 0 = as deep as the wall stringer allows'], u: 'mm', st: 10, show: p => p.gm === 'tread' },
+    { k: 'gS', lab: ['Hub laut Katalog', 'Catalogue stroke'], sm: ['gewählte Feder, 0 = noch offen', 'chosen spring, 0 = not chosen yet'], u: 'mm', st: 10 },
+    { k: 'gR', lab: ['Länge eingefahren laut Katalog', 'Catalogue retracted length'], sm: ['Mitte Auge zu Mitte Auge, 0 = offen', 'eye centre to eye centre, 0 = open'], u: 'mm', st: 5 }] },
   { g: ['Handlauf', 'Handrail'], show: p => p.rail !== 'off', f: [
     { k: 'Hh', lab: ['Handlaufhöhe', 'Handrail height'], sm: ['lotrecht über Stufenvorderkante', 'plumb above nosing'], u: 'mm', st: 10 },
     { k: 'hh', lab: ['Handlauf Höhe', 'Handrail depth'], u: 'mm', st: 5 },

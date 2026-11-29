@@ -84,7 +84,7 @@ export function buildStair(g: Geom) {
     const joints = (tabs: Geom['tabs'], y: number, grp: Group) => tabs.forEach(tb => grp.add(polyline([[tb.x, tb.lo], ...tb.pts, [tb.x, tb.hi]].map(([x, z]): V3 => [x, y, z]), M.joint)));
     joints(g.tabs, p.t + .5, fixed); joints(g.fTabs, p.W + .5, free);
   }
-  const springs = g.slots.map(i => { const body = rod(11, 'steel'), r = rod(4, 'rod'); fixed.add(body, r); return { sp: g.springAt(i), body, r }; });
+  const springs = g.slots.map(i => { const body = rod(11, 'steel'), r = rod(4, 'rod'); fixed.add(body, r); return { i, sp: g.springAt(i), body, r }; });
 
   /* Room: floor with 500 mm grid, wall, upper slab, folded footprint */
   const zMax = Math.max(p.H, g.zMaxStr, g.peakFold + p.H, g.railPoly ? g.zrt(g.xr1) : 0);
@@ -107,8 +107,8 @@ export function buildStair(g: Geom) {
     const th = thDeg * D2R, [dy, dz] = g.delta(th);
     pivots.forEach(pv => { pv.pivot.rotation.x = th; });
     free.position.set(0, dy, dz);
-    springs.forEach(({ sp, body, r }) => {
-      const A: V3 = [sp.xs, g.ys0, sp.za], B: V3 = [sp.xs, g.ys1 + dy, sp.zm + dz];
+    springs.forEach(({ i, sp, body, r }) => {
+      const q = g.springPose(i, th), A: V3 = [sp.xs, ...q.A], B: V3 = [sp.xs, ...q.B];
       const u = new Vector3(B[0] - A[0], B[1] - A[1], B[2] - A[2]).normalize(), lb = Math.max(60, g.L0 - 90), Bb: V3 = [A[0] + u.x * lb, A[1] + u.y * lb, A[2] + u.z * lb];
       placeRod(body, A, Bb); placeRod(r, Bb, B);
     });

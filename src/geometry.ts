@@ -14,12 +14,12 @@ export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a
 export const NUM = {
   H: [2700, 1500, 5000], W: [800, 500, 1500], Lr: [3200, 800, 9000], n: [14, 3, 30], a: [245, 150, 400], f: [5, 0, 30],
   d: [40, 20, 80], t: [45, 25, 100], B: [300, 150, 600], ev: [40, 0, 150], kb: [2, 1, 8], oB: [30, 0, 600], oT: [300, 50, 1500],
-  hT: [300, 0, 1500], hE: [60, 0, 400], be: [15, 0, 80], bl: [30, 10, 60], dA: [8, 6, 30], dL: [10, 0, 40], nf: [2, 1, 4], rho: [470, 300, 1000],
+  hT: [300, 0, 1500], hE: [60, 0, 400], be: [15, 0, 80], bl: [30, 10, 60], dA: [8, 6, 30], dL: [10, 0, 40], nf: [2, 1, 4], gl: [200, 60, 600], gd: [0, 0, 700], gS: [0, 0, 1000], gR: [0, 0, 2000], rho: [470, 300, 1000],
   Hh: [900, 700, 1200], hh: [50, 30, 100], hw: [50, 30, 100], pw: [60, 40, 140], pp: [60, 40, 140], ps: [1300, 500, 2500],
   gapW: [60, 30, 150], bs: [1000, 400, 1500], slab: [250, 0, 500],
 } satisfies Record<string, [number, number, number]>;
 export const SELD = {
-  build: 'one', joint: 'puzzle', wall: 'rechts', mode: 'room', endB: 'plumb', endW: 'slab', endT: 'edge', cutT: 'heel', lift: 'none', rail: 'free',
+  build: 'one', joint: 'puzzle', wall: 'rechts', mode: 'room', endB: 'plumb', endW: 'slab', endT: 'edge', cutT: 'heel', lift: 'none', gm: 'free', rail: 'free',
 };
 export type NumKey = keyof typeof NUM;
 export type SelKey = keyof typeof SELD;
@@ -319,7 +319,23 @@ export function geom(p: Params) {
 
   /* Gas springs */
   const gas = p.lift === 'gas', sw = 40;
-  const springAt = (i: number) => { const xs = i * a - sw / 2; return { xs, za: zbot(xs) + 40, zm: saw ? i * s + 40 : i * s + (s - p.d) / 2 }; };
+  const tm = p.gm === 'tread', ys0 = p.t + 20, ys1 = p.W - p.t - 20;
+  /** Spring i in the bay behind tread i: cylinder point A on the wall stringer, rod point B on the outer stringer
+      or (tm) on a bracket at the back end of tread i, both (y, z) in the unfolded stair. */
+  let gdE = p.gd; // cylinder point below the pivot (tm), set below when 0 = auto
+  const springAt = (i: number) => {
+    const xs = i * a - sw / 2, tr = treads[i - 1], P = pwOf(tr);
+    const A: Pt = tm ? [ys0, P[1] - gdE] : [ys0, zbot(xs) + 40];
+    const B: Pt = tm ? [Math.min(P[0] + p.gl, ys1), tr.ztop - p.d / 2] : [ys1, saw ? i * s + 40 : i * s + (s - p.d) / 2];
+    return { xs, A, B, za: A[1], zm: B[1] };
+  };
+  /** Spring end points at fold angle th: B moves with the outer stringer, or turns with the tread about its wall pivot. */
+  const springPose = (i: number, th: number): { A: Pt; B: Pt } => {
+    const { A, B } = springAt(i);
+    if (!tm) { const [dy, dz] = delta(th); return { A, B: [B[0] + dy, B[1] + dz] }; }
+    const P = pwOf(treads[i - 1]), u = B[0] - P[0], v = B[1] - P[1], c_ = Math.cos(th), s_ = Math.sin(th);
+    return { A, B: [P[0] + u * c_ - v * s_, P[1] + u * s_ + v * c_] };
+  };
   let slots: number[] = [];
   if (gas) {
     const m = n - 1, set = new Set<number>();
@@ -327,6 +343,9 @@ export function geom(p: Params) {
     slots = [...set].sort((x, y) => x - y);
     slots.forEach(i => { const tr = treads[i - 1]; tr.x1 = Math.min(tr.x1, i * a - sw); tr.slot = true; });
   }
+  /** tm: deepest cylinder point below the pivot that still sits in the wall stringer (25 mm edge distance, above the floor) at every spring. */
+  const gdMax = Math.min(...slots.map(i => pwOf(treads[i - 1])[1] - Math.max(0, zbot(i * a - sw / 2)) - 25));
+  if (tm && gas && !(p.gd > 0)) gdE = Math.max(40, Math.floor(gdMax / 10) * 10);
 
   /* Handrail */
   const zrt = (x: number) => znose(x) + p.Hh, hv = p.hh / ca, zpt = (x: number) => zrt(x) - hv;
@@ -371,7 +390,7 @@ export function geom(p: Params) {
       if (ax) { const z0 = free ? tr.ztop - 2 * E : tr.ztop - p.d; add(tr.x0, tr.x0 + lug, z0, z0 + 2 * E, 'axle'); add(tr.x1o - lug, tr.x0 + a, z0, z0 + 2 * E, 'axle'); }
       else { const z = hingeZ(tr, free); add(tr.x0 + p.be, tr.x1 - p.be, free ? z : z - p.bl, free ? z + p.bl : z, 'hinge'); }
     }
-    slots.forEach(i => { const sp = springAt(i), z = free ? sp.zm : sp.za; add(sp.xs - 20, sp.xs + 20, z - 20, z + 20, 'spring'); });
+    if (!(free && tm)) slots.forEach(i => { const sp = springAt(i), z = free ? sp.zm : sp.za; add(sp.xs - 20, sp.xs + 20, z - 20, z + 20, 'spring'); });
     if (free && p.rail === 'free') posts.forEach(x => { const xc = x + p.pw / 2; [.3, .72].forEach(f => { const z = zpb(xc) + (fTopAt(xc) - zpb(xc)) * f; add(xc - 8, xc + 8, z - 8, z + 8, 'post'); }); });
     return K;
   };
@@ -387,11 +406,18 @@ export function geom(p: Params) {
   const peakFold = freeTop + lift - p.H;
 
   /* Spring geometry */
-  const e2 = (() => { const r = springAt(1); return r.zm - r.za; })();
-  const ys0 = p.t + 20, ys1 = p.W - p.t - 20;
-  const springVec = (th: number): Pt => { const [dy, dz] = delta(th); return [ys1 - ys0 + dy, e2 + dz]; };
+  const sp1 = springAt(1), e2 = sp1.zm - sp1.za;
+  /** Cylinder point inside the wall stringer (tm: else it needs a bracket on the wall). */
+  const aIn = !tm || gdE <= gdMax + .5;
+  /** Rod point minus cylinder point of spring 1. */
+  const springVec = (th: number): Pt => {
+    if (!tm) { const [dy, dz] = delta(th); return [ys1 - ys0 + dy, e2 + dz]; }
+    const { A, B } = springPose(1, th); return [B[0] - A[0], B[1] - A[1]];
+  };
   const Ls = (th: number) => Math.hypot(...springVec(th));
   const L0 = Ls(0), L90 = Ls(Math.PI / 2), stroke = L90 - L0;
+  /* Catalogue spring (gS stroke, gR retracted length): rigid extension so that it is 10 mm short of bottoming out unfolded */
+  const cat = gas && p.gS > 0 && p.gR > 0, ext = cat ? L0 - p.gR - 10 : 0, reserve = cat ? p.gR + Math.max(0, ext) + p.gS - L90 : 0;
 
   /* Masses and forces (virtual work, force at the outer stringer in the direction of travel) */
   const rho = p.rho * 1e-9;
@@ -430,8 +456,8 @@ export function geom(p: Params) {
     p, n, s, a, ta, al, ca, sa, faceB, zU, xU, boreT, t: p.t, W: p.W, d: p.d, saw, ax, mod, L, c, lt, Bv, znose, evE, topLine, zbot, D, hl, treads, E, lug,
     xE, zCap, xb, strPoly, fPoly, xMin, xMax, zMaxStr, zMaxF, topAt, botAt, fTopAt, fBotAt, splits, blocks, tabs, fBlocks, fTabs,
     pwOf, h, pfOf, delta, lift, shift, hingeZ, axleZ, gas, sw, slots, rail: p.rail, zrt, hv, zpt, zpb, posts, brackets, railPoly,
-    Lp, postSpacing, postPoly, xr0, xr1, yr0, yr1, treadFoldY, wTot, depthFold, freeTop, peakFold, springAt, e2, ys0, ys1,
-    springVec, Ls, L0, L90, stroke, mFree, mTreads, prog, dU, dL, shape, P1, handNo, handGas, freed, handMaxNo, handMaxGas,
+    Lp, postSpacing, postPoly, xr0, xr1, yr0, yr1, treadFoldY, wTot, depthFold, freeTop, peakFold, springAt, springPose, springVec, tm, aIn, gdMax, gdE, e2, ys0, ys1,
+    Ls, cat, ext, reserve, L0, L90, stroke, mFree, mTreads, prog, dU, dL, shape, P1, handNo, handGas, freed, handMaxNo, handMaxGas,
     uv, SW, SF, SUw: SW.SU, SUf: SF.SU, Lb: SW.Lb, Wd: SW.Wd, WdF: SF.Wd, maxW, maxF, maxBlk: Math.max(maxW, maxF),
   };
 }

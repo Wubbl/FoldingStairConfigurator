@@ -56,8 +56,10 @@ export function renderCuts(g: Geom) {
   rows += hw('B4', L('Verriegelung offen / geklappt', 'Lock open / folded'), 1, g.gas ? L('Riegel', 'bolt') : L('Riegel oder Gasdruckfeder mit Arretierung', 'bolt or locking gas spring'));
   if (g.mod) rows += hw('B9', p.joint === 'butt' ? L('Schrauben 4 × 30 + Leim für Laschen', 'Screws 4 × 30 + glue for splice plates') : L('Stoß verleimen + 2 Schrauben 5 × 50', 'Glue joint + 2 screws 5 × 50'), p.joint === 'butt' ? plates.length * 8 : g.splits.length * 2, p.joint === 'butt' ? L('8 Schrauben je Lasche', '8 screws per plate') : L('je Stoß, Schrauben quer durch den Zapfen', 'per joint, screws across the tab'));
   if (g.gas) {
-    rows += hw('B5', L(`Gasdruckfeder P1 ≈ ${mm(g.P1)} N, Hub ≥ ${mm(g.stroke)} mm, Einbaulänge ${mm(g.L0)}–${mm(g.L90)} mm`, `Gas spring P1 ≈ ${mm(g.P1)} N, stroke ≥ ${mm(g.stroke)} mm, length ${mm(g.L0)}–${mm(g.L90)} mm`), NS_, L('Zylinder an Wandwange, Kolbenstange an Freiwange', 'cylinder on wall stringer, rod on outer stringer'));
-    rows += hw('B6', L('Kugelzapfen M8 mit Montagewinkel', 'Ball stud M8 with bracket'), 2 * NS_, L('Punkte F auf Pos. 1 und 2', 'points F on items 1 and 2'));
+    const spec = g.cat ? L(`Hub ${mm(p.gS)} mm, eingefahren ${mm(p.gR)} mm`, `stroke ${mm(p.gS)} mm, retracted ${mm(p.gR)} mm`) : L(`Hub ≥ ${mm(g.stroke)} mm`, `stroke ≥ ${mm(g.stroke)} mm`);
+    rows += hw('B5', L(`Gasdruckfeder P1 ≈ ${mm(g.P1)} N, ${spec}, Einbaulänge ${mm(g.L0)}–${mm(g.L90)} mm`, `Gas spring P1 ≈ ${mm(g.P1)} N, ${spec}, length ${mm(g.L0)}–${mm(g.L90)} mm`), NS_, g.tm ? L('Zylinder an Wandwange, Kolbenstange an der Stufe', 'cylinder on wall stringer, rod on the tread') : L('Zylinder an Wandwange, Kolbenstange an Freiwange', 'cylinder on wall stringer, rod on outer stringer'));
+    if (g.cat && g.ext > 5) rows += hw('B5a', L(`Starre Verlängerung ${mm(g.ext)} mm`, `Rigid extension ${mm(g.ext)} mm`), NS_, L('Stahlrohr mit Gewinde, fest am Zylinder, Kugelpfanne am Ende', 'threaded steel tube, fixed to the cylinder, ball socket at its end'));
+    rows += hw('B6', L('Kugelzapfen M8 mit Montagewinkel', 'Ball stud M8 with bracket'), 2 * NS_, g.tm ? L(`Punkte F auf Pos. 1, Winkel am Stufenende ${g.slots.join(', ')}`, `points F on item 1, bracket on the end of tread ${g.slots.join(', ')}`) : L('Punkte F auf Pos. 1 und 2', 'points F on items 1 and 2'));
   }
   $('cutlist').innerHTML = `<thead><tr><th>Pos</th><th>${L('Bauteil', 'Part')}</th><th>${STK()}</th><th>${L('Länge', 'Length')}</th><th>${L('Breite', 'Width')}</th><th>${L('Dicke', 'Thick.')}</th><th>${L('Zuschnitt', 'Cutting')}</th></tr></thead><tbody>${rows}</tbody>`;
 
@@ -99,7 +101,7 @@ export function renderCuts(g: Geom) {
     else g.treads.forEach(tr => ordPt(SU([tr.x0, g.axleZ(tr, free)]), true));
     if (!g.ax) { const h1 = HP[0]; K.dim([h1.a[0], 0], h1.a, -fs * 1.0, mm(h1.a[1])); K.dim([h1.b[0], 0], h1.b, -fs * 1.0, mm(h1.b[1])); }
     let gasLi = '';
-    if (g.gas) {
+    if (g.gas && !(free && g.tm)) {
       const fp = g.slots.map(i => { const sp = g.springAt(i), q = SU([sp.xs, free ? sp.zm : sp.za]); K.circle(q, 9, 'gaspt'); K.text([q[0], q[1] - fs * .9], 'F', { k: .7, cls: 'vx' }); return q; });
       gasLi = `<li>${L(`Federpunkte F (Kugelzapfen M8, Innenseite, ${free ? 'Kolbenstange' : 'Zylinder'})`, `Spring points F (ball stud M8, inner face, ${free ? 'rod' : 'cylinder'})`)}: ${fp.map(q => `U ${mm(q[0])} / V ${mm(q[1])}`).join(' · ')}.</li>`;
     }
@@ -211,22 +213,34 @@ export function renderCuts(g: Geom) {
 
   // Gas spring
   if (g.gas) {
-    const c = card('B5', L('Gasdruckfeder', 'Gas spring'), NS_, false), sp = g.springAt(1);
-    const zb = g.zbot(sp.xs) - sp.za, zt = g.topAt(sp.xs) - sp.za, fb = g.fBotAt(sp.xs) - sp.za, ft = g.fTopAt(sp.xs) - sp.za, v0 = g.springVec(0), v9 = g.springVec(Math.PI / 2), [fy, fz] = g.delta(Math.PI / 2);
-    const A_: Pt = [g.ys0, 0], B0: Pt = [A_[0] + v0[0], v0[1]], B9: Pt = [A_[0] + v9[0], v9[1]];
-    const zmax = Math.max(zt, ft + fz, B9[1]) + 60, zmin = Math.min(zb, fb) - 60, fs = Math.max(p.W, zmax - zmin) * .032;
-    const K = sheet(c.svg, -fs * 3.6, p.W + fs * 3.6, zmin - fs * 1.5, zmax + fs * .5, fs);
-    K.poly(rect(0, p.t, zb, zt), 'stringer'); K.poly(rect(p.W - p.t, p.W, fb, ft), 'stringer');
-    K.poly(rect(p.W - p.t + fy, p.W + fy, fb + fz, ft + fz), 'ghost');
-    const Lbb = Math.max(60, g.L0 - 90), Bb: Pt = [A_[0] + v0[0] / g.L0 * Lbb, v0[1] / g.L0 * Lbb];
+    const c = card('B5', L('Gasdruckfeder', 'Gas spring'), NS_, false), j = g.slots[0], sp = g.springAt(j), o = sp.za, tr = g.treads[j - 1], P = g.pwOf(tr);
+    const zb = g.zbot(sp.xs) - o, zt = g.topAt(sp.xs) - o, fb = g.fBotAt(sp.xs) - o, ft = g.fTopAt(sp.xs) - o, [fy, fz] = g.delta(Math.PI / 2);
+    const at = (th: number): Pt => { const v = g.springVec(th); return [sp.A[0] + v[0], v[1]]; };
+    const A_: Pt = [sp.A[0], 0], B0 = at(0), B9 = at(Math.PI / 2), Pr: Pt = [P[0], P[1] - o];
+    // tm: only the wall side, the tread cut off a little past the rod point
+    const yR = g.tm ? Math.min(p.W, B0[0] + 140) : p.W, tread: Poly = rect(p.t + 2, Math.min(p.t + 2 + g.lt, yR), tr.ztop - p.d - o, tr.ztop - o);
+    const zmax = g.tm ? Math.max(zt, B9[1], Pr[1] + yR - Pr[0]) + 60 : Math.max(zt, ft + fz, B9[1]) + 60, zmin = Math.min(zb, g.tm ? 0 : fb, 0) - 60;
+    const fs = Math.max(yR, zmax - zmin) * .032, K = sheet(c.svg, -fs * 3.6, yR + fs * 3.6, zmin - fs * 1.5, zmax + fs * .5, fs);
+    K.poly(rect(0, p.t, zb, zt), 'stringer');
+    if (!g.tm) { K.poly(rect(p.W - p.t, p.W, fb, ft), 'stringer'); K.poly(rect(p.W - p.t + fy, p.W + fy, fb + fz, ft + fz), 'ghost'); }
+    if (g.tm) { K.poly(tread, 'behind'); K.poly(tread.map(([y, z]): Pt => [Pr[0] - (z - Pr[1]), Pr[1] + (y - Pr[0])]), 'ghost'); K.circle(Pr, fs * .25, 'hingept'); }
+    const Lbb = Math.max(60, g.L0 - 90), Bb: Pt = [A_[0] + (B0[0] - A_[0]) / g.L0 * Lbb, (B0[1] - A_[1]) / g.L0 * Lbb];
     K.line(A_, Bb, 'gasbody'); K.line(Bb, B0, 'gasrod'); K.line(A_, B9, 'path');
     [A_, B0, B9].forEach(q => K.circle(q, fs * .22, 'gaspt'));
     K.dim(A_, B0, -fs * 1.4, `${mm(g.L0)} ${L('eingefahren', 'retracted')}`); K.dim(A_, B9, fs * 1.4, `${mm(g.L90)} ${L('ausgefahren', 'extended')}`);
-    K.dim([B0[0], 0], B0, -fs * 1.3, mm(g.e2)); K.dim([A_[0], zb], [A_[0], 0], -fs * .9, '40');
-    K.text([p.t / 2, zt + fs * .8], L('Wandwange', 'wall stringer'), { k: .72 }); K.text([p.W - p.t / 2, ft + fs * .8], L('Freiwange', 'outer stringer'), { k: .72 });
+    if (g.tm) { K.dim([Pr[0], B0[1]], B0, -fs * 1.6, mm(B0[0] - Pr[0])); K.dim(A_, [A_[0], Pr[1]], fs * .9, mm(Pr[1])); }
+    else { K.dim([B0[0], 0], B0, -fs * 1.3, mm(g.e2)); K.dim([A_[0], zb], [A_[0], 0], -fs * .9, '40'); }
+    K.text([p.t / 2, zt + fs * .8], L('Wandwange', 'wall stringer'), { k: .72 });
+    if (g.tm) K.text([(p.t + yR) / 2, tr.ztop - o + fs * .6], L(`Stufe ${j}`, `tread ${j}`), { k: .72 });
+    else K.text([p.W - p.t / 2, ft + fs * .8], L('Freiwange', 'outer stringer'), { k: .72 });
+    const where = g.tm ? L(`Lage: im ${mm(g.sw)} mm breiten Federfach hinter Stufe ${g.slots.join(' und ')}. Zylinder an der Wandwange ${mm(g.gdE)} mm unter der Drehachse, Kolbenstange an einem Winkel am Stufenende, ${mm(B0[0] - Pr[0])} mm von der Drehachse in Stufenmitte. Die Feder dreht mit der Stufe, die Kraft geht über deren Bänder.`, `Position: in the ${mm(g.sw)} mm spring bay behind tread ${g.slots.join(' and ')}. Cylinder on the wall stringer ${mm(g.gdE)} mm below the pivot, rod on a bracket at the end of the tread, ${mm(B0[0] - Pr[0])} mm from the pivot at mid-thickness. The force goes through that tread's hinges.`)
+      : L(`Lage: im ${mm(g.sw)} mm breiten Federfach hinter Stufe ${g.slots.join(' und ')}. Zylinder an der Wandwange 40 mm über deren Unterkante, Kolbenstange an der Freiwange ${mm(g.e2)} mm höher.`, `Position: in the ${mm(g.sw)} mm spring bay behind tread ${g.slots.join(' and ')}. Cylinder on the wall stringer 40 mm above its bottom edge, rod on the outer stringer ${mm(g.e2)} mm higher.`);
+    const extLi = !g.cat ? L(`Lange Federn sind schwer zu bekommen: eine Feder mit Hub ≥ ${mm(g.stroke + 10)} mm und eine starre Verlängerung (Stahlrohr fest am Zylinder) tun es auch. Katalogwerte eintragen, dann rechnet der Planer die Verlängerung.`, `Long springs are hard to find: a spring with stroke ≥ ${mm(g.stroke + 10)} mm plus a rigid extension (steel tube fixed to the cylinder) works too. Enter the catalogue values and the planner works out the extension.`)
+      : g.ext >= 0 && g.reserve >= 0 ? L(`Gewählte Feder: Hub ${mm(p.gS)} mm, eingefahren ${mm(p.gR)} mm. Starre Verlängerung <b>${mm(g.ext)} mm</b> fest am Zylinder, Kugelpfanne am Ende. 10 mm Reserve ausgeklappt, ${mm(g.reserve)} mm geklappt.`, `Chosen spring: stroke ${mm(p.gS)} mm, retracted ${mm(p.gR)} mm. Rigid extension <b>${mm(g.ext)} mm</b> fixed to the cylinder, ball socket at its end. 10 mm to spare unfolded, ${mm(g.reserve)} mm folded.`)
+      : L(`Gewählte Feder passt nicht (Hub ${mm(p.gS)}, eingefahren ${mm(p.gR)} mm): siehe Prüfungen.`, `Chosen spring does not fit (stroke ${mm(p.gS)}, retracted ${mm(p.gR)} mm): see the checks.`);
     c.notes.innerHTML = `<ul><li>${L(`${NS_} Stück, Ausschubkraft P1 ≈ <b>${mm(g.P1)} N</b> je Feder. Gerechnet mit Progression 1,3 und 90 % des Gewichts bis 60°: ausgeklappt bleibt die Stiege liegen, kurz vor der geklappten Lage drücken die Federn sie selbst hoch. Dort verriegeln.`, `${NS_} pieces, extension force P1 ≈ <b>${mm(g.P1)} N</b> each. Sized with progression 1.3 and 90 % of the weight up to 60°: unfolded the stair stays down, shortly before the folded position the springs push it up by themselves. Lock it there.`)}</li>
       <li>${L(`Einbaulänge Mitte Kugelpfanne zu Mitte Kugelpfanne: eingefahren ${mm(g.L0)} mm (Stiege ausgeklappt), ausgefahren ${mm(g.L90)} mm (geklappt). Hub mind. ${mm(g.stroke)} mm.`, `Installed length socket centre to socket centre: retracted ${mm(g.L0)} mm (stair unfolded), extended ${mm(g.L90)} mm (folded). Stroke at least ${mm(g.stroke)} mm.`)}</li>
-      <li>${L(`Lage: im ${mm(g.sw)} mm breiten Federfach hinter Stufe ${g.slots.join(' und ')}. Zylinder an der Wandwange 40 mm über deren Unterkante, Kolbenstange an der Freiwange ${mm(g.e2)} mm höher.`, `Position: in the ${mm(g.sw)} mm spring bay behind tread ${g.slots.join(' and ')}. Cylinder on the wall stringer 40 mm above its bottom edge, rod on the outer stringer ${mm(g.e2)} mm higher.`)}</li>
+      <li>${where}</li><li class="added">${extLi}</li>
       <li>${L(`Hebekraft max. ohne Federn ${mm(g.handMaxNo)} N, mit Federn ${mm(g.handMaxGas)} N.`, `Max. lifting force without springs ${mm(g.handMaxNo)} N, with springs ${mm(g.handMaxGas)} N.`)}</li></ul>`;
   }
 
@@ -282,7 +296,7 @@ export function renderBlocks(g: Geom) {
         else { const z = g.axleZ(tr, free); feats.push({ c: 'axle', pts: ([[tr.x0, z], [tr.x1o, z]] as Poly).map(T_) }); }
       });
       if (free && p.rail === 'free') g.posts.forEach(x => { if (inB(x + p.pw / 2)) feats.push({ c: 'postfoot', pts: ([[x, g.zpb(x)], [x + p.pw, g.zpb(x + p.pw)], [x + p.pw, g.fTopAt(x + p.pw)], [x, g.fTopAt(x)]] as Poly).map(T_) }); });
-      if (g.gas) g.slots.forEach(i => { const sp = g.springAt(i); if (inB(sp.xs)) feats.push({ c: 'gaspt', pts: [T_([sp.xs, free ? sp.zm : sp.za])] }); });
+      if (g.gas && !(free && g.tm)) g.slots.forEach(i => { const sp = g.springAt(i); if (inB(sp.xs)) feats.push({ c: 'gaspt', pts: [T_([sp.xs, free ? sp.zm : sp.za])] }); });
       plates.forEach(pl => { if (!pl.ok) return; const xa = Math.max(pl.x0, b.lo), xb = Math.min(pl.x1, b.hi); if (xb - xa > 5) feats.push({ c: 'postfoot', pts: rect(xa, xb, pl.z0, pl.z1).map(T_) }); });
       const r = (q: Pt) => Math.round(q[0]) + ',' + Math.round(q[1]);
       const sig = pre + '|' + loc.map(r).join(';') + '|' + feats.map(f => f.c + ':' + f.pts.map(r).join(';')).join('|');
