@@ -71,15 +71,13 @@ function blockLabels(K: Sheet, g: Geom, blocks: { poly: Poly }[], pre: string, s
 }
 
 /* ---------- Side view ---------- */
-export function renderSide(g: Geom) {
-  const p = g.p, top = Math.max(p.H, g.zMaxStr, g.zMaxF, g.railPoly ? g.zrt(g.xr1) : 0) + 220;
-  const minx = Math.min(-g.a, g.xMin) - 350, maxx = Math.max(g.xMax, g.L) + 950, minz = -430, maxz = top, fs = (maxx - minx) * .0175;
-  const svg = $('side-v') as unknown as SVGElement, K = sheet(svg, minx, maxx, minz, maxz, fs), H = K.hatch('hs');
-  svg.setAttribute('aria-label', L('Seitenansicht mit Bemaßung', 'Side view with dimensions'));
+/** Floor, slab and the stair in side view (shared by the full view and the end details). */
+function drawSide(K: Sheet, g: Geom, minx: number, maxx: number, H: string) {
+  const p = g.p, fs = K.fs;
   K.poly(rect(minx, maxx, -110, 0), 'cut', { fill: H }); K.line([minx, 0], [maxx, 0], 'edge');
   K.poly(rect(g.L, maxx, p.H - p.slab, p.H), 'cut', { fill: H }); K.pline([[maxx, p.H - p.slab], [g.L, p.H - p.slab], [g.L, p.H], [maxx, p.H]], 'edge');
   if (p.rail === 'wall') { K.poly(g.railPoly!, 'rail'); g.brackets.forEach(x => K.poly(rect(x - 12, x + 12, g.zpt(x) - 58, g.zpt(x)), 'bracket')); }
-  if (g.saw) g.blocks.forEach(b => K.poly(b.poly, 'stringer'));
+  if (g.saw || g.xU > g.L + .5) g.blocks.forEach(b => K.poly(b.poly, 'stringer')); // straight: hidden behind the outer one, except under the slab
   g.treads.forEach(tr => K.poly(rect(tr.x0, tr.x1, tr.ztop - p.d, tr.ztop), 'tread'));
   g.fBlocks.forEach(b => K.poly(b.poly, 'stringer'));
   if (g.ax) g.treads.forEach(tr => { [false, true].forEach(fr => { const z = g.axleZ(tr, fr); K.line([tr.x0, z], [tr.x1o, z], 'axle'); }); });
@@ -88,6 +86,13 @@ export function renderSide(g: Geom) {
   if (g.gas) g.slots.forEach(i => { const sp = g.springAt(i); K.line([sp.xs, sp.za], [sp.xs, sp.zm], 'gasline'); K.text([sp.xs, sp.za - fs * .8], L('GF', 'GS'), { k: .7, cls: 'muted' }); });
   K.line([-g.a, 0], [g.L, g.znose(g.L)], 'axis');
   if (g.n <= 22) g.treads.forEach(tr => K.text([(tr.x0 + tr.x1) / 2, tr.ztop + fs * .75], String(tr.i), { k: .7, cls: 'num' }));
+}
+export function renderSide(g: Geom) {
+  const p = g.p, top = Math.max(p.H, g.zMaxStr, g.zMaxF, g.railPoly ? g.zrt(g.xr1) : 0) + 220;
+  const minx = Math.min(-g.a, g.xMin) - 350, maxx = Math.max(g.xMax, g.L) + 950, minz = -430, maxz = top, fs = (maxx - minx) * .0175;
+  const svg = $('side-v') as unknown as SVGElement, K = sheet(svg, minx, maxx, minz, maxz, fs), H = K.hatch('hs');
+  svg.setAttribute('aria-label', L('Seitenansicht mit Bemaßung', 'Side view with dimensions'));
+  drawSide(K, g, minx, maxx, H);
   K.dim([0, 0], [g.L, 0], -(110 + fs * 1.7), `${L('Lauflänge', 'Run')} ${mm(g.L)} = ${g.n - 1} × ${d1(g.a)}`);
   K.dim([g.L + 520, 0], [g.L + 520, p.H], 0.001, `${g.n} × ${d1(g.s)} = ${mm(p.H)}`);
   K.dim([0, 0], [0, g.s], fs * 1.6, `s ${d1(g.s)}`);
@@ -98,6 +103,47 @@ export function renderSide(g: Geom) {
   if (g.xMin < -.5) K.dim([g.xMin, g.topLine(g.xMin)], [0, g.topLine(g.xMin)], fs * 1.2, mm(-g.xMin));
   K.text([minx + fs * 1.6, fs * .9], '±0', { k: .85, cls: 'muted', anchor: 'start' });
   K.text([maxx - fs * .6, p.H + fs * .9], `+${mm(p.H)}`, { k: .85, cls: 'muted', anchor: 'end' });
+}
+
+/* ---------- End details: the first and last two steps, enlarged ---------- */
+export function renderDetails(g: Geom) {
+  const p = g.p, edgeH = (P: Poly) => { const x = Math.min(...P.map(q => q[0])); return { x, h: Math.max(...P.filter(q => q[0] < x + .5).map(q => q[1])) }; };
+  // both details at the same scale: same width
+  const x1b = 2 * g.a + 120, xF = Math.min(g.xMin, 0), t1 = Math.max(g.xMax, g.L + 250) + 220, Wd = Math.max(x1b - xF + 260, t1 - g.L + 2 * g.a + 80), fs = Wd * .028;
+  const view = (id: string, minx: number, maxx: number, minz: number, maxz: number, title: string) => {
+    const svg = $(id) as unknown as SVGElement, K = sheet(svg, minx, maxx, minz, maxz, fs);
+    svg.setAttribute('aria-label', title); drawSide(K, g, minx, maxx, K.hatch(id + 'h'));
+    K.text([minx + fs * .6, maxz - fs * 1.1], title, { k: 1.05, anchor: 'start' });
+    return K;
+  };
+  /* bottom */
+  const x1 = xF - 260 + Wd, z1 = x1b * g.ta + Math.max(g.Bv, g.s + g.evE) + 160;
+  let K = view('det-b', xF - 260, x1, -110 - fs * 4.6, z1, L('Antritt', 'Bottom'));
+  K.dim([0, 0], [0, g.s], -fs * 1.3, `s ${d1(g.s)}`);
+  K.dim([g.a, 2 * g.s], [2 * g.a, 2 * g.s], fs * 1.2, `a ${d1(g.a)}`);
+  const fw = edgeH(g.strPoly), ff = edgeH(g.fPoly);
+  const two = g.saw && fw.h > .5 && Math.abs(fw.h - ff.h) > .5; // cut-out: different face heights, W = wall, F = outer stringer
+  if (ff.h > .5) K.dim([ff.x, 0], [ff.x, ff.h], fs * 1.4, two ? `F ${mm(ff.h)}` : mm(ff.h));
+  if (two) K.dim([fw.x, 0], [fw.x, fw.h], fs * 2.9, `W ${mm(fw.h)}`);
+  if (xF < -.5) K.dim([xF, 0], [0, 0], -(110 + fs * 1.4), mm(-xF));
+  if (g.xb > fw.x + 1 && g.xb < x1) { K.dim([fw.x, 0], [g.xb, 0], -(110 + fs * 3.2), `${L('Bodenschnitt', 'floor cut')} ${mm(g.xb - fw.x)}`); K.arc([g.xb, 0], g.a * .55, 0, g.al / D2R, `${d1(g.al / D2R)}°`); }
+  const Q: Pt = g.saw ? [g.a, g.s] : [Math.max(g.xb, 0) + g.a * .6, g.zbot(Math.max(g.xb, 0) + g.a * .6)];
+  K.dim(Q, [Q[0] - p.B * g.sa, Q[1] + p.B * g.ca], 0.001, `B ${mm(p.B)}`);
+  K.text([xF - 260 + fs * .6, fs * .7], '±0', { k: .85, cls: 'muted', anchor: 'start' });
+  /* top */
+  const t0 = t1 - Wd, zb = g.zbot(t0) - 140;
+  const zt = Math.max(p.H + 160, ...[...g.strPoly, ...g.fPoly].filter(q => q[0] > t0).map(q => q[1] + 140));
+  K = view('det-t', t0, t1, zb, zt, L('Austritt', 'Top'));
+  K.dim([g.L, p.H - g.s], [g.L, p.H], fs * 1.3, `s ${d1(g.s)}`);
+  if (p.slab > 0) K.dim([t1 - fs * .4, p.H - p.slab], [t1 - fs * .4, p.H], fs * 1.2, mm(p.slab));
+  if (g.xU > g.L + .5) K.dim([g.L, g.zU], [g.xU, g.zU], fs * 1.1, mm(g.xU - g.L));
+  if (p.endT === 'rest') {
+    K.dim([g.L, p.H], [g.xE, p.H], -fs * 1.1, mm(p.oT));
+    const zm = Math.max(...g.fPoly.map(q => q[1])), xm = Math.max(...g.fPoly.map(q => q[0]));
+    if (zm > p.H + 5) K.dim([xm, p.H], [xm, zm], -fs * 1.3, mm(zm - p.H));
+    if (p.cutT === 'heel' && p.hE > 0 && Math.abs(p.H + p.hE - zm) > 5) K.dim([g.xE, p.H], [g.xE, p.H + p.hE], fs * 1.1, mm(p.hE));
+  }
+  K.text([t1 - fs * .6, p.H + fs * .9], `+${mm(p.H)}`, { k: .85, cls: 'muted', anchor: 'end' });
 }
 
 /* ---------- Cross-section (follows the fold angle) ---------- */

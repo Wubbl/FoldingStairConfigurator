@@ -1,4 +1,4 @@
-# Folding Stair Configurator (Klappstiegen-Planer)
+# <img src="docs/icon.svg" width="36" height="36" alt=""> Folding Stair Configurator (Klappstiegen-Planer)
 
 A browser planner for wall-mounted folding stairs: enter floor height, run and timber sizes, and it draws the
 stair in 3D, folds it, sizes the gas springs and produces dimensioned shop drawings and a cut list. German and English.
@@ -29,16 +29,22 @@ wall or none, and optional gas springs with spring force and stroke.
 Stringer ends: at the bottom both stringers end on one plumb line a given distance before the first riser, with a
 floor cut; each end face height follows from that and is shown next to the input (a stringer whose top edge reaches
 the floor first ends in a point there; straight stringers can also be cut square). At the
-top the wall stringer always ends at the slab edge, since it is anchored to the wall. The outer stringer either ends
+top the wall stringer runs on under the slab until its bottom edge meets the slab underside, so it bears against the
+slab (or, as an option, it ends at the slab edge). The outer stringer either ends
 there too or rests on the upper floor, cut plumb, square to the stringer, or angled down to a plumb end face of a
 given height. Axle lugs run through to the next riser, so there are no thin slits to cut.
 
 ## What you get
 
 - **3D model** (three.js): drag to rotate, Shift/right-drag to pan, wheel or +/− to zoom, fold slider and animation.
-- **Drawings**: side view, cross-section that follows the fold angle, folded elevation, lifting force over the fold angle.
+- **Drawings**: side view, enlarged details of the bottom and top end, cross-section that follows the fold angle, folded
+  elevation, lifting force over the fold angle.
 - **Cut list**: every part with blank size and cut angles, plus per-part drawings with point tables and hinge/axle positions; block drawings for modular builds.
 - **Checks**: step length (2r + g), rise, pitch, clear width, hinge/axle fit, spring sizing, lifting force, sheet size, block joints.
+- **STEP export** (button in the 3D view): the stair as shown (fold angle, wall side) as an AP214 assembly, one component
+  per part (stringers or blocks, treads, tenons, axles, posts, handrail, plates), each a solid body, in mm with z up. Opens in
+  Fusion 360, FreeCAD, Onshape, SolidWorks. Curves (tenon ends, axles) are faceted; bores are not cut, use the axle bodies
+  as a cut tool (Fusion: *Combine → Cut*, keep tools). Gas springs are left out.
 - **Print / PDF**: *Print / PDF* prints everything, *Print* on a card prints just that plan or part. A4 landscape, light colours,
   one sheet per plan or part, with a title line and page numbers. Choose *Save as PDF* in the print dialog for a PDF.
 
@@ -67,7 +73,9 @@ npm run screenshots  # regenerate docs/*.png with a local Chrome (needs a build)
 |---|---|
 | `src/geometry.ts` | Pure geometry, no DOM: parameters, stringer outlines, block splits and joints, pivots, fold motion, masses, forces, gas springs. |
 | `src/geometry.test.ts` | Unit tests for it (and a check that the 3D scene builds). |
+| `src/parts.ts` | The stair as a list of prisms, shared by the 3D view and the export. |
 | `src/viewer3d.ts` | three.js scene, orbit controls, room dimensions. |
+| `src/step.ts` | STEP writer (planar B-rep solids, one component per part); the tests read it back with OpenCascade. |
 | `src/drawings.ts`, `src/cutlist.ts`, `src/checks.ts` | SVG drawings, cut list and blocks, key figures and checks. |
 | `src/app.ts`, `src/main.ts` | DE/EN texts and formatting; form, state and update loop. |
 | `legacy/index.html` | The original hand-written single-file version, kept as the reference for `smoke-test.js`. |

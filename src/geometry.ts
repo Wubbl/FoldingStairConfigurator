@@ -19,7 +19,7 @@ export const NUM = {
   gapW: [60, 30, 150], bs: [1000, 400, 1500], slab: [250, 0, 500],
 } satisfies Record<string, [number, number, number]>;
 export const SELD = {
-  build: 'one', joint: 'puzzle', wall: 'rechts', mode: 'room', endB: 'plumb', endT: 'edge', cutT: 'heel', lift: 'none', rail: 'free',
+  build: 'one', joint: 'puzzle', wall: 'rechts', mode: 'room', endB: 'plumb', endW: 'slab', endT: 'edge', cutT: 'heel', lift: 'none', rail: 'free',
 };
 export type NumKey = keyof typeof NUM;
 export type SelKey = keyof typeof SELD;
@@ -219,8 +219,11 @@ export function geom(p: Params) {
     return p.cutT === 'heel' && t > 0 && zE > zBot ? [xE - t * sa, zE + t * ca] : null;
   };
 
-  /* Straight stringer. The wall stringer always ends at the slab edge (it is anchored to the wall);
-     only the outer stringer may rest on the upper floor. */
+  /* Top of the wall stringer: at the slab edge, or on under the slab until its bottom edge meets the slab underside
+     (it bears against the slab there). Only the outer stringer may rest on the upper floor. */
+  const zU = p.H - p.slab, xU = p.endW === 'slab' ? (zU + Bv - off0) / ta : L;
+
+  /* Straight stringer */
   const straightPoly = (rest: boolean) => {
     const xEnd = rest ? xE : L, cap = rest ? zCap : p.H, top: Poly = [], bot: Poly = [];
     let xS: number, zS: number;
@@ -240,7 +243,8 @@ export function geom(p: Params) {
       }
       if (xc > L + .5 && xc < P2[0] - .5) bot.push([xc, p.H]);
       bot.push(P2);
-    } else bot.push([L, B0(L)]);
+    } else if (!rest && xU > L + .5) top.push([L, zU], [xU, zU]); // wall stringer: on under the slab
+    else bot.push([L, B0(L)]);
     return dedupe(clipHalf(top.concat(bot.slice().reverse()), q => cap - q[1], q => [q[0], cap]));
   };
 
@@ -257,9 +261,10 @@ export function geom(p: Params) {
       if (ax) { const zl = zt + 2 * E; top.push([tr.x0, zl], [tr.x0 + lug, zl], [tr.x0 + lug, zt], [tr.x1o - lug, zt], [tr.x1o - lug, zl], [i * a, zl]); }
       else top.push([tr.x0, zt], [i * a, zt]);
     }
+    if (xU > L + .5) top.push([L, zU], [xU, zU]);
     bot.push([xS, zS]);
     if (xb > xS + .5 && xb < L - .5) bot.push([xb, 0]);
-    bot.push([L, B0(L)]);
+    if (xU <= L + .5) bot.push([L, B0(L)]);
     strPoly = dedupe(clipHalf(top.concat(bot.slice().reverse()), q => p.H - q[1], q => [q[0], p.H]));
   }
 
@@ -422,7 +427,7 @@ export function geom(p: Params) {
   const maxW = mod ? Math.max(...blocks.map(b => blen(b, SW))) : SW.Lb, maxF = mod ? Math.max(...fBlocks.map(b => blen(b, SF))) : SF.Lb;
 
   return {
-    p, n, s, a, ta, al, ca, sa, faceB, boreT, t: p.t, W: p.W, d: p.d, saw, ax, mod, L, c, lt, Bv, znose, evE, topLine, zbot, D, hl, treads, E, lug,
+    p, n, s, a, ta, al, ca, sa, faceB, zU, xU, boreT, t: p.t, W: p.W, d: p.d, saw, ax, mod, L, c, lt, Bv, znose, evE, topLine, zbot, D, hl, treads, E, lug,
     xE, zCap, xb, strPoly, fPoly, xMin, xMax, zMaxStr, zMaxF, topAt, botAt, fTopAt, fBotAt, splits, blocks, tabs, fBlocks, fTabs,
     pwOf, h, pfOf, delta, lift, shift, hingeZ, axleZ, gas, sw, slots, rail: p.rail, zrt, hv, zpt, zpb, posts, brackets, railPoly,
     Lp, postSpacing, postPoly, xr0, xr1, yr0, yr1, treadFoldY, wTot, depthFold, freeTop, peakFold, springAt, e2, ys0, ys1,

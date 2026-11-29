@@ -1,10 +1,11 @@
 /* Form, state, update loop, fold animation. */
 import { NUM, SELD, defaultInputs, readParams, optimiseRisers, geom, type Geom, type Params, type NumKey, type SelKey } from './geometry';
 import { S, $, L, pick, TYPES, INTRO, I, type Txt } from './app';
-import { renderSide, renderSection, renderFold, renderForce } from './drawings';
+import { renderSide, renderDetails, renderSection, renderFold, renderForce } from './drawings';
 import { renderCuts, renderBlocks } from './cutlist';
 import { renderFigures } from './checks';
 import { createViewer } from './viewer3d';
+import { toStep } from './step';
 
 /* ---------- Inputs (persisted in localStorage) ---------- */
 const V = defaultInputs();
@@ -32,6 +33,7 @@ const BAR: Field[] = [
   { k: 'wall', lab: ['Wand in Gehrichtung', 'Wall when walking up'], sel: [['rechts', ['rechts', 'right']], ['links', ['links', 'left']]] },
   { k: 'rail', lab: ['Handlauf', 'Handrail'], sel: [['off', ['ohne', 'none']], ['free', ['Freiwange, klappt mit', 'outer stringer, folds']], ['wall', ['Wand, fest', 'wall, fixed']]] },
   { k: 'endB', lab: ['Wangenende unten', 'Stringer end, bottom'], sel: [['plumb', ['lotrecht + Bodenschnitt', 'plumb + floor cut']], ['square', ['rechtwinkelig zur Wange', 'square to stringer']]], show: p => p.type === 'straight' },
+  { k: 'endW', lab: ['Wandwange oben', 'Wall stringer, top'], sel: [['slab', ['bis unter die Decke', 'up under the slab']], ['edge', ['an der Deckenkante', 'at the slab edge']]] },
   { k: 'endT', lab: ['Freiwange oben', 'Outer stringer, top'], sel: [['edge', ['an der Deckenkante', 'at the slab edge']], ['rest', ['auf die Decke aufgelegt', 'resting on the upper floor']]] },
   { k: 'cutT', lab: ['Endschnitt oben', 'Top end cut'], sel: [['heel', ['schräg + lotrechtes Ende', 'angled + plumb end']], ['plumb', ['lotrecht', 'plumb']], ['square', ['rechtwinkelig zur Wange', 'square to stringer']]], show: p => p.endT === 'rest' },
   { k: 'lift', lab: ['Hebehilfe', 'Lift assist'], sel: [['none', ['ohne', 'none']], ['gas', ['Gasdruckfedern', 'gas springs']]] },
@@ -42,6 +44,7 @@ const FORM: { g: [string, string]; show?: Show; f: Field[] }[] = [
     { note: ['Kleine Blöcke passen auf Plattenreste und in jede Fräse.', 'Small blocks fit offcuts and any CNC bed.'] }] },
   { g: ['Geschoß & Lauf', 'Floor & run'], f: [
     { k: 'H', lab: ['Geschoßhöhe', 'Floor height'], sm: ['FFB unten bis FFB oben', 'finished floor to finished floor'], u: 'mm', st: 10 },
+    { k: 'slab', lab: ['Deckenstärke', 'Slab thickness'], sm: ['Rohdecke + Fußbodenaufbau', 'structural slab + floor build-up'], u: 'mm', st: 10 },
     { k: 'W', lab: ['Stiegenbreite', 'Stair width'], sm: ['außen, über beide Wangen', 'outside, over both stringers'], u: 'mm', st: 10 },
     { k: 'mode', lab: ['Vorgabe', 'Input'], sel: [['room', ['Platz im Raum', 'Available run']], ['a', ['Auftritt', 'Tread going']]] },
     { k: 'Lr', lab: ['Lauflänge', 'Run length'], sm: ['waagrecht, Vorderkante 1. Stufe bis Deckenkante', 'horizontal, first nosing to slab edge'], u: 'mm', st: 10, dis: p => p.mode !== 'room' },
@@ -77,8 +80,6 @@ const FORM: { g: [string, string]; show?: Show; f: Field[] }[] = [
     { k: 'ps', lab: ['Pfostenabstand max.', 'Max. post spacing'], u: 'mm', st: 50, show: p => p.rail === 'free' },
     { k: 'gapW', lab: ['Abstand zur Wand', 'Clearance to wall'], sm: ['Wand bis Innenkante Handlauf', 'wall to inner face of rail'], u: 'mm', st: 5, show: p => p.rail === 'wall' },
     { k: 'bs', lab: ['Halterabstand max.', 'Max. bracket spacing'], u: 'mm', st: 50, show: p => p.rail === 'wall' }] },
-  { g: ['Umgebung', 'Surroundings'], f: [
-    { k: 'slab', lab: ['Deckenstärke', 'Slab thickness'], u: 'mm', st: 10 }] },
 ];
 const FIELDS: { el: HTMLElement; show?: Show; dis?: Show; k?: string }[] = [];
 const ctrlHTML = (fd: Field) => fd.sel ? `<select id="${fd.k}">${fd.sel.filter(o => !o[2] || o[2]()).map(o => `<option value="${o[0]}">${pick(o[1])}</option>`).join('')}</select>`
@@ -133,7 +134,7 @@ function update() {
   // one front line for both stringers: show the face heights it gives
   const smB = document.querySelector('label[for="oB"] small'), [fw, ff] = G.faceB.map(v => Math.round(v).toLocaleString(S.lang === 'en' ? 'en-GB' : 'de-AT'));
   if (smB) smB.textContent = p.endB === 'square' && !G.saw ? L('rechtwinkelig abgeschnitten', 'cut square') : G.saw ? L(`Stirnseite: Wandwange ${fw}, Freiwange ${ff} mm`, `End face: wall stringer ${fw}, outer stringer ${ff} mm`) : L(`Stirnseite ${fw} mm (0 = spitz)`, `End face ${fw} mm (0 = pointed)`);
-  renderCuts(G); renderBlocks(G); renderFigures(G); viewer?.setModel(G); renderSide(G); renderSection(G); renderFold(G); renderForce(G);
+  renderCuts(G); renderBlocks(G); renderFigures(G); viewer?.setModel(G); renderSide(G); renderDetails(G); renderSection(G); renderFold(G); renderForce(G);
   $('play').textContent = S.theta < 45 ? L('Hochklappen', 'Fold up') : L('Abklappen', 'Fold down');
   save();
 }
@@ -167,6 +168,7 @@ function applyLang() {
   $('zin').setAttribute('aria-label', L('Vergrößern', 'Zoom in')); $('zout').setAttribute('aria-label', L('Verkleinern', 'Zoom out'));
   $('vdims').textContent = dimsLabel();
   $('vreset').setAttribute('aria-label', L('Ansicht zurücksetzen', 'Reset view'));
+  $('vstep').title = L('3D-Modell in der gezeigten Klappstellung als STEP herunterladen: ein Volumenkörper je Teil, für Fusion 360, FreeCAD, Onshape …', 'Download the 3D model at the shown fold angle as STEP: one solid per part, for Fusion 360, FreeCAD, Onshape …');
   renderTypes(); buildForm(); update();
 }
 document.querySelectorAll<HTMLElement>('[data-lang]').forEach(b => b.addEventListener('click', () => { if (S.lang === b.dataset.lang) return; S.lang = b.dataset.lang as typeof S.lang; applyLang(); }));
@@ -193,6 +195,11 @@ $('zin').addEventListener('click', () => viewer?.zoom(1.2));
 $('zout').addEventListener('click', () => viewer?.zoom(1 / 1.2));
 $('vdims').addEventListener('click', e => { if (viewer) dimsOn = viewer.toggleDims(); const b = e.currentTarget as HTMLElement; b.setAttribute('aria-pressed', String(dimsOn)); b.textContent = dimsLabel(); });
 $('vreset').addEventListener('click', () => viewer?.reset());
+$('vstep').addEventListener('click', () => { // the stair as shown (fold angle, wall side) as a STEP assembly, one solid per part
+  const file = `${L('klappstiege', 'folding-stair')}-${S.type}-${Math.round(S.theta)}.step`, a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([toStep(G, S.theta, L('Klappstiege', 'Folding stair'), file)], { type: 'model/step' }));
+  a.download = file; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => viewer?.recolor());
 new MutationObserver(() => viewer?.recolor()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 

@@ -21,7 +21,7 @@ export const I: Record<string, [string, string]> = {
   drag: ['Ziehen: drehen, Umschalt/rechts: verschieben, Rad: zoomen', 'Drag: rotate, Shift/right: pan, wheel: zoom'], view: ['Reset', 'Reset'], angle: ['Klappwinkel', 'Fold angle'],
   plans: ['Pläne', 'Drawings'], plansNote: ['Querschnitt folgt dem Klappwinkel.', 'The cross-section follows the fold angle.'],
   side: ['Seitenansicht', 'Side view'], sec: ['Querschnitt', 'Cross-section'], folded: ['Ansicht geklappt (flach an der Wand)', 'Folded elevation (flat against the wall)'],
-  force: ['Hebekraft', 'Lifting force'], print: ['Drucken', 'Print'], printAll: ['Drucken / PDF', 'Print / PDF'], blocks: ['Blöcke', 'Blocks'],
+  force: ['Hebekraft', 'Lifting force'], details: ['Details Antritt und Austritt', 'Details: bottom and top end'], step: ['STEP-Export', 'STEP export'], print: ['Drucken', 'Print'], printAll: ['Drucken / PDF', 'Print / PDF'], blocks: ['Blöcke', 'Blocks'],
   cuts: ['Zuschnitt', 'Cut list'], cutsNote: ['Winkel immer zur Längskante des Rohteils. U = ab linkem Ende, V = ab Unterkante.', 'Angles always to the long edge of the blank. U = from left end, V = from bottom edge.'],
 };
 export const INTRO: Record<StairType, [string, string]> = {

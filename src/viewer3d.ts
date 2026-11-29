@@ -1,12 +1,13 @@
 /* three.js model of the stair with orbit controls (rotate / pan / zoom) and room dimensions. */
 import {
   AmbientLight, BufferGeometry, Color, ColorManagement, CylinderGeometry, DirectionalLight, DoubleSide, EdgesGeometry, ExtrudeGeometry,
-  Group, Line, LineBasicMaterial, LineDashedMaterial, LineSegments, LinearSRGBColorSpace, Mesh, MeshBasicMaterial, MeshLambertMaterial,
+  Group, Line, LineBasicMaterial, Matrix4, LineDashedMaterial, LineSegments, LinearSRGBColorSpace, Mesh, MeshBasicMaterial, MeshLambertMaterial,
   Object3D, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, Shape, Vector2, Vector3, WebGLRenderer, type Material,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
-import { D2R, rect, platesFor, type Geom, type Poly } from './geometry';
+import { D2R, rect, type Geom, type Poly } from './geometry';
+import { stairParts, type Part } from './parts';
 import { L, mm } from './app';
 
 // Same flat shading math as the old canvas renderer: colours and light act in sRGB directly.
@@ -48,6 +49,14 @@ function prism(poly: Poly, y0: number, y1: number, mat: Solid): Object3D {
   mesh.add(new LineSegments(new EdgesGeometry(geo, 25), EDGE[mat]));
   return mesh;
 }
+/** A stair part: its polygon extruded along y ((x, z) polygon) or x ((y, z) polygon). */
+function partMesh(pt: Part): Object3D {
+  const geo = new ExtrudeGeometry(new Shape(pt.poly.map(([u, v]) => new Vector2(u, v))), { depth: pt.a1 - pt.a0, bevelEnabled: false });
+  geo.applyMatrix4(pt.axis === 'y' ? new Matrix4().set(1, 0, 0, 0, 0, 0, -1, pt.a1, 0, 1, 0, 0, 0, 0, 0, 1) : new Matrix4().set(0, 0, 1, pt.a0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1));
+  const mesh = new Mesh(geo, M[pt.mat]);
+  mesh.add(new LineSegments(new EdgesGeometry(geo, 25), EDGE[pt.mat]));
+  return mesh;
+}
 const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, mat: Solid) => prism(rect(x0, x1, z0, z1), y0, y1, mat);
 const ROD = new CylinderGeometry(1, 1, 1, 16).rotateX(Math.PI / 2); // unit rod along +z, centred
 const UP = new Vector3(0, 0, 1);
@@ -65,33 +74,15 @@ export function buildStair(g: Geom) {
   const p = g.p, root = new Group(), fixed = new Group(), free = new Group();
   root.scale.x = p.mirror ? -1 : 1;
   root.add(fixed, free);
-  g.blocks.forEach(b => fixed.add(prism(b.poly, 0, p.t, 'str')));
-  g.fBlocks.forEach(b => free.add(prism(b.poly, p.W - p.t, p.W, 'str')));
-  if (g.mod) {
-    const joints = (tabs: Geom['tabs'], y: number, grp: Group) => tabs.forEach(tb => grp.add(polyline([[tb.x, tb.lo], ...tb.pts, [tb.x, tb.hi]].map(([x, z]): V3 => [x, y, z]), M.joint)));
-    joints(g.tabs, p.t + .5, fixed); joints(g.fTabs, p.W + .5, free);
-    if (p.joint === 'butt') {
-      platesFor(g, false).forEach(pl => { if (pl.ok) fixed.add(box(pl.x0, pl.x1, p.t, p.t + 18, pl.z0, pl.z1, 'post')); });
-      platesFor(g, true).forEach(pl => { if (pl.ok) free.add(box(pl.x0, pl.x1, p.W, p.W + 18, pl.z0, pl.z1, 'post')); });
-    }
-  }
   const pivots = g.treads.map(tr => {
     const P = g.pwOf(tr), pivot = new Group(), body = new Group();
     pivot.position.set(0, P[0], P[1]); body.position.set(0, -P[0], -P[1]); pivot.add(body); fixed.add(pivot);
-    body.add(box(tr.x0, tr.x1, p.t + 2, p.t + 2 + g.lt, tr.ztop - p.d, tr.ztop, 'tread'));
-    if (g.ax) {
-      const E = g.E, xa = tr.x0 + g.lug + 3, xb = Math.min(tr.x1o - g.lug, tr.x1) - 3, Pf = g.pfOf(tr);
-      body.add(box(xa, xb, p.t - 2 * E, p.t + 2, tr.ztop - p.d, tr.ztop - p.d + 2 * E, 'tread'), box(xa, xb, p.t + 2 + g.lt, p.W - p.t + 2 * E, tr.ztop - 2 * E, tr.ztop, 'tread'));
-      const rw = rod(p.dA / 2, 'steel'), rf = rod(p.dA / 2, 'steel');
-      placeRod(rw, [tr.x0 - 3, P[0], P[1]], [tr.x1o + 3, P[0], P[1]]); placeRod(rf, [tr.x0 - 3, Pf[0], Pf[1]], [tr.x1o + 3, Pf[0], Pf[1]]);
-      fixed.add(rw); free.add(rf);
-    }
-    return pivot;
+    return { pivot, body };
   });
-  if (p.rail === 'free') { g.posts.forEach(x => free.add(prism(g.postPoly(x), p.W, p.W + p.pp, 'post'))); free.add(prism(g.railPoly!, g.yr0, g.yr1, 'rail')); }
-  if (p.rail === 'wall') {
-    fixed.add(prism(g.railPoly!, g.yr0, g.yr1, 'rail'));
-    g.brackets.forEach(x => { const z = g.zpt(x), ym = (g.yr0 + g.yr1) / 2; fixed.add(box(x - 12, x + 12, 0, ym + 6, z - 58, z - 40, 'steel'), box(x - 6, x + 6, ym - 6, ym + 6, z - 40, z, 'steel')); });
+  for (const pt of stairParts(g)) (pt.move === 'fixed' ? fixed : pt.move === 'free' ? free : pivots[pt.move].body).add(partMesh(pt));
+  if (g.mod) {
+    const joints = (tabs: Geom['tabs'], y: number, grp: Group) => tabs.forEach(tb => grp.add(polyline([[tb.x, tb.lo], ...tb.pts, [tb.x, tb.hi]].map(([x, z]): V3 => [x, y, z]), M.joint)));
+    joints(g.tabs, p.t + .5, fixed); joints(g.fTabs, p.W + .5, free);
   }
   const springs = g.slots.map(i => { const body = rod(11, 'steel'), r = rod(4, 'rod'); fixed.add(body, r); return { sp: g.springAt(i), body, r }; });
 
@@ -114,7 +105,7 @@ export function buildStair(g: Geom) {
 
   function pose(thDeg: number) {
     const th = thDeg * D2R, [dy, dz] = g.delta(th);
-    pivots.forEach(pv => { pv.rotation.x = th; });
+    pivots.forEach(pv => { pv.pivot.rotation.x = th; });
     free.position.set(0, dy, dz);
     springs.forEach(({ sp, body, r }) => {
       const A: V3 = [sp.xs, g.ys0, sp.za], B: V3 = [sp.xs, g.ys1 + dy, sp.zm + dz];

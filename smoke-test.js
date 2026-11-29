@@ -1,6 +1,6 @@
 // Drives the original single-file app (legacy/index.html) and the new build (dist/index.html) in jsdom
 // with the same inputs and compares every rendered output (SVG drawings, cut list, blocks, figures, checks,
-// texts, form state). The 3D view is excluded: the old one was a hand-written canvas, the new one is three.js
+// texts, form state; the new end details are checked for NaN only). The 3D view is excluded: the old one was a hand-written canvas, the new one is three.js
 // (no WebGL in jsdom). Print buttons and the form markup are ignored. Only one-piece straight stairs ending at
 // the slab edge are compared: block joints, axle lugs, stringer ends and the top bearing changed on purpose
 // since the original (unit-tested in src/geometry.test.ts).
@@ -34,9 +34,9 @@ function load(file, isNew) {
 }
 
 const OUT = ['#intro', '#stamp', '#types', '#opts', '#form', '#figs', '#checks', '#side-v', '#sec', '#sec-cap', '#sec-note', '#fold-v', '#fold-cap', '#fold-note',
-  '#force', '#force-cap', '#force-note', '#blk-sec', '#cutlist', '#cuts', '.hud', 'h1', '.sec-head'];
+  '#force', '#force-cap', '#force-note', '#blk-sec', '#cutlist', '#cuts', '.hud', '.sec-head'];
 function snap({ d }) {
-  const o = { title: d.title, lang: d.documentElement.lang };
+  const o = { title: d.title, lang: d.documentElement.lang, h1: d.querySelector('h1').textContent }; // h1 has a logo now
   const html = e => { const c = e.cloneNode(true); c.querySelectorAll('.pbtn').forEach(b => b.remove()); return c.innerHTML; };
   for (const s of OUT) o[s] = [...d.querySelectorAll(s)].map(e => e.hidden ? '[hidden]' : html(e)).join('\n');
   o.fields = [...d.querySelectorAll('input,select')].map(e => `${e.id}=${e.value}${e.disabled ? ' disabled' : ''}${e.closest('[hidden]') ? ' hidden' : ''}`).join(' ');
@@ -82,19 +82,22 @@ const combos = [];
 for (const type of ['straight', 'saw', 'axle']) for (const build of ['one', 'mod']) for (const rail of ['free', 'wall', 'off']) for (const endT of ['edge', 'rest']) combos.push({ type, build, rail, endT });
 const EXTRAS = [{}, { endB: 'square' }, { endB: 'point' }, { lift: 'gas' }, { cutT: 'square' }, { kb: '1' }, { kb: '3' }, { joint: 'dove' }, { joint: 'tenon' }, { joint: 'butt' },
   { joint: 'butt', lift: 'gas', kb: '1' }, { wall: 'links' }, { oB: '0' }, { oB: '200' }, { oB: '600', B: '200' },
-  { cutT: 'heel', hE: '0' }, { cutT: 'heel', hE: '400', hT: '100' }, { mode: 'a', a: '230' }, { H: '3100', n: '9', W: '600', t: '30' }, { dA: '24', B: '220', f: '0' }];
-const DEF = { oB: '30', hE: '60', hT: '300', endB: 'plumb', lift: 'none', cutT: 'plumb', kb: '2', joint: 'puzzle', wall: 'rechts', mode: 'room', a: '245', H: '2700', n: '14', W: '800', t: '45', dA: '16', B: '300', f: '5' };
+  { cutT: 'heel', hE: '0' }, { endW: 'slab' }, { endW: 'edge', slab: '0' }, { slab: '500', B: '160' }, { cutT: 'heel', hE: '400', hT: '100' }, { mode: 'a', a: '230' }, { H: '3100', n: '9', W: '600', t: '30' }, { dA: '24', B: '220', f: '0' }];
+const DEF = { slab: '250', endW: 'slab', oB: '30', hE: '60', hT: '300', endB: 'plumb', lift: 'none', cutT: 'plumb', kb: '2', joint: 'puzzle', wall: 'rechts', mode: 'room', a: '245', H: '2700', n: '14', W: '800', t: '45', dA: '16', B: '300', f: '5' };
 for (const lang of ['de', 'en']) {
   for (const c of (lang === 'de' ? combos : combos.filter((_, i) => i % 5 === 0))) {
     const tag = `${lang} ${JSON.stringify(c)}`;
     fresh(lang);
     try {
+      // the wall stringer running on under the slab is new: compare against the original only with it ending at the slab edge
+      const strictCombo = c.build === 'one' && c.type === 'straight' && c.endT === 'edge';
+      DEF.endW = strictCombo ? 'edge' : 'slab';
       click(`[data-type="${c.type}"]`);
-      set('build', c.build); set('rail', c.rail); set('endT', c.endT);
+      set('build', c.build); set('rail', c.rail); set('endT', c.endT); set('endW', DEF.endW);
       for (const extra of EXTRAS) {
         for (const k in extra) set(k, extra[k]);
         for (const th of [0, 45, 90]) set('theta', th);
-        const strict = c.build === 'one' && c.type === 'straight' && c.endT === 'edge' && extra.endB !== 'point' && extra.oB !== '600';
+        const strict = strictCombo && extra.endB !== 'point' && extra.oB !== '600' && !extra.endW;
         compare(`${tag} ${JSON.stringify(extra)}`, strict);
         set('theta', 30); compare(`${tag} ${JSON.stringify(extra)} θ=30`, strict);
         for (const k in extra) set(k, DEF[k]);
@@ -102,7 +105,7 @@ for (const lang of ['de', 'en']) {
     } catch (e) { console.log('EXC', tag, e.stack); problems++; }
   }
 }
-click('[data-type="straight"]'); set('build', 'one'); set('endT', 'edge'); click('#auto'); compare('auto optimise');
+click('[data-type="straight"]'); set('build', 'one'); set('endT', 'edge'); set('endW', 'edge'); click('#auto'); compare('auto optimise');
 set('mode', 'a'); click('#auto'); compare('auto optimise, going mode');
 
 const nw = apps[1];

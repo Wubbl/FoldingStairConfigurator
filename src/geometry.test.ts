@@ -3,6 +3,9 @@ import {
   area, clipX, dedupe, defaultInputs, spanAt, geom, makeBlocks, optimiseRisers, platesFor, readParams, rect, sArea, type Inputs, type StairType,
 } from './geometry';
 import { buildStair } from './viewer3d';
+import { stairParts } from './parts';
+import { toStep } from './step';
+import occtimportjs from 'occt-import-js';
 
 const TYPES: StairType[] = ['straight', 'saw', 'axle'];
 const make = (type: StairType, over: Inputs = {}) => geom(readParams({ ...defaultInputs(), ...over }, type));
@@ -157,11 +160,23 @@ describe('stringer ends', () => {
   const near = (P: [number, number][], x: number, z: number) => P.some(q => Math.abs(q[0] - x) < .5 && Math.abs(q[1] - z) < .5);
   it.each(TYPES)('%s: only the outer stringer rests on the upper floor', type => {
     for (const cutT of ['heel', 'plumb', 'square']) {
-      const g = make(type, { endT: 'rest', cutT });
+      const g = make(type, { endT: 'rest', cutT, endW: 'edge' });
       expect(Math.max(...g.strPoly.map(q => q[0]))).toBeLessThanOrEqual(g.L + 1e-6);
       expect(Math.max(...g.strPoly.map(q => q[1]))).toBeLessThanOrEqual(g.p.H + 1e-6);
       expect(Math.max(...g.fPoly.map(q => q[0]))).toBeGreaterThanOrEqual(g.xE - 1e-6);
     }
+  });
+  it.each(TYPES)('%s: the wall stringer runs on under the slab until its bottom edge meets the underside', type => {
+    for (const slab of ['0', '150', '250']) {
+      const g = make(type, { slab, endT: 'rest' }), P = g.strPoly, zU = g.p.H - +slab;
+      expect(g.xU).toBeGreaterThan(g.L);
+      expect(Math.max(...P.map(q => q[0]))).toBeCloseTo(g.xU, 6);
+      expect(g.zbot(g.xU)).toBeCloseTo(zU, 6);
+      expect(near(P, g.xU, zU) && (+slab === 0 || near(P, g.L, zU))).toBe(true);
+      for (const q of P) if (q[0] > g.L + 1e-6) expect(q[1]).toBeLessThanOrEqual(zU + 1e-6); // never into the slab
+    }
+    const thick = make(type, { slab: '500', B: '150' }); // stringer already reaches the underside at the slab edge
+    expect(Math.max(...thick.strPoly.map(q => q[0]))).toBeLessThanOrEqual(thick.L + 1e-6);
   });
   it.each(TYPES)('%s: angled top cut ends in a plumb face of the given height', type => {
     const g = make(type, { endT: 'rest', cutT: 'heel', hE: '80' }), P = g.fPoly;
@@ -210,4 +225,26 @@ it('axle tenon spans the full tread thickness, both axles mid-thickness at the s
   expect(g.boreT).toBe(10);
   expect(make('axle', { dA: '8', dL: '0' }).boreT).toBe(8.5); // no bearing: axle + 0.5
   expect(g.depthFold).toBeCloseTo(45, 9); // still folds flat into the sheet thickness
+});
+
+describe('STEP export', () => {
+  // read it back with OpenCascade (WASM): every part a closed solid of the right volume, named
+  const cases: [StairType, Inputs, number][] = [['straight', {}, 0], ['saw', { build: 'mod', rail: 'free', wall: 'links' }, 45], ['axle', { rail: 'wall', endT: 'rest' }, 90]];
+  it.each(cases)('%s %j at %i° opens as one solid per part', async (type, over, th) => {
+    const g = make(type, over), parts = stairParts(g), occt = await occtimportjs();
+    const res = occt.ReadStepFile(new TextEncoder().encode(toStep(g, th, 'Klappstiege', 'test.step')), null);
+    expect(res.success).toBe(true);
+    expect(res.meshes.length).toBe(parts.length);
+    const vol = (m: { attributes: { position: { array: number[] } }; index: { array: number[] } }) => {
+      const P = m.attributes.position.array, I = m.index.array; let v = 0;
+      for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i], I[i + 1], I[i + 2]].map(k => [P[3 * k], P[3 * k + 1], P[3 * k + 2]]); v += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]); }
+      return v / 6;
+    };
+    const byName = new Map(parts.map(pt => [pt.name, pt]));
+    for (const m of res.meshes) {
+      const pt = byName.get(m.name)!;
+      expect(pt, m.name).toBeTruthy();
+      expect(vol(m)).toBeCloseTo(area(pt.poly) * (pt.a1 - pt.a0), -1); // ±5 mm³ of the prism volume
+    }
+  }, 20000);
 });

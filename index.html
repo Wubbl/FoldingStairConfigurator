@@ -1,5 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Klappstiegen-Planer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=&quot;http://www.w3.org/2000/svg&quot; viewBox=&quot;0 0 64 64&quot;%3E%3Crect width=&quot;64&quot; height=&quot;64&quot; rx=&quot;14&quot; fill=&quot;%231D6B5B&quot;/%3E%3Cpath d=&quot;M10 52h44&quot; stroke=&quot;%23D5E8E2&quot; stroke-width=&quot;2.5&quot; stroke-linecap=&quot;round&quot;/%3E%3Cpath d=&quot;M13 51V43h9v-8h9v-8h9v-8h11v9L26 51z&quot; fill=&quot;%23DDB47C&quot; stroke=&quot;%237B4E2B&quot; stroke-width=&quot;2&quot; stroke-linejoin=&quot;round&quot;/%3E%3Cpath d=&quot;M12 33A21 21 0 0 1 30 12&quot; fill=&quot;none&quot; stroke=&quot;%23fff&quot; stroke-width=&quot;3&quot; stroke-linecap=&quot;round&quot;/%3E%3Cpath d=&quot;M25 8l7 4-6 5z&quot; fill=&quot;%23fff&quot;/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <style>
@@ -34,6 +35,7 @@ body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-siz
 .wrap{max-width:1380px;margin:0 auto;display:grid;gap:28px}
 h1,h2,h3{font-family:var(--f-display);font-weight:600;letter-spacing:.01em;margin:0;text-wrap:balance}
 h1{font-size:30px;line-height:1.1}
+h1 .logo{width:34px;height:34px;vertical-align:-6px;margin-right:10px}
 h2{font-size:22px}
 h3{font-size:17px}
 .top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;border-bottom:2px solid var(--ink);padding-bottom:10px}
@@ -135,6 +137,9 @@ svg.sv .postfoot{fill:none;stroke:var(--ink);stroke-width:1;stroke-dasharray:4 3
 svg.sv .bolt{fill:var(--sheet);stroke:var(--ink);stroke-width:1.2}
 svg.sv .mark{stroke:var(--accent);stroke-width:1.4}
 .plans .span{grid-column:1/-1}
+.det{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.det svg.sv{overflow:hidden}
+@media (max-width:820px){.det{grid-template-columns:1fr}}
 svg.chart{width:100%;height:auto;display:block;max-height:300px}
 svg.chart text{fill:var(--muted);font:12px var(--f-mono)}
 svg.chart .grid{stroke:var(--line);stroke-width:1}
@@ -227,7 +232,7 @@ svg.sv .blklbl{fill:var(--accent);font-family:var(--f-mono);font-weight:600;pain
   <div class="print-head" id="print-head"></div>
   <header class="top">
     <div>
-      <h1 data-i="title">Klappstiegen-Planer</h1>
+      <h1><img class="logo" src="data:image/svg+xml,%3Csvg xmlns=&quot;http://www.w3.org/2000/svg&quot; viewBox=&quot;0 0 64 64&quot;%3E%3Crect width=&quot;64&quot; height=&quot;64&quot; rx=&quot;14&quot; fill=&quot;%231D6B5B&quot;/%3E%3Cpath d=&quot;M10 52h44&quot; stroke=&quot;%23D5E8E2&quot; stroke-width=&quot;2.5&quot; stroke-linecap=&quot;round&quot;/%3E%3Cpath d=&quot;M13 51V43h9v-8h9v-8h9v-8h11v9L26 51z&quot; fill=&quot;%23DDB47C&quot; stroke=&quot;%237B4E2B&quot; stroke-width=&quot;2&quot; stroke-linejoin=&quot;round&quot;/%3E%3Cpath d=&quot;M12 33A21 21 0 0 1 30 12&quot; fill=&quot;none&quot; stroke=&quot;%23fff&quot; stroke-width=&quot;3&quot; stroke-linecap=&quot;round&quot;/%3E%3Cpath d=&quot;M25 8l7 4-6 5z&quot; fill=&quot;%23fff&quot;/%3E%3C/svg%3E" alt="" width="34" height="34"><span data-i="title">Klappstiegen-Planer</span></h1>
       <p id="intro"></p>
     </div>
     <div class="topr">
@@ -254,6 +259,7 @@ svg.sv .blklbl{fill:var(--accent);font-family:var(--f-mono);font-weight:600;pain
           <button class="btn ghost small" id="zout" type="button">−</button>
           <button class="btn ghost small" id="vdims" type="button" aria-pressed="true"></button>
           <button class="btn ghost small" id="vreset" type="button" data-i="view"></button>
+          <button class="btn ghost small" id="vstep" type="button" data-i="step"></button>
         </div>
         <div class="hud">
           <button class="btn" id="play" type="button"></button>
@@ -273,6 +279,7 @@ svg.sv .blklbl{fill:var(--accent);font-family:var(--f-mono);font-weight:600;pain
       <article class="card"><header><h3 data-i="side"></h3><button class="btn ghost small pbtn" type="button" data-i="print"></button></header><svg class="sv" id="side-v" role="img"></svg></article>
       <article class="card"><header><h3 data-i="sec"></h3><span class="qty" id="sec-cap"></span><button class="btn ghost small pbtn" type="button" data-i="print"></button></header><svg class="sv" id="sec" role="img"></svg>
         <p class="cap" id="sec-note"></p></article>
+      <article class="card span"><header><h3 data-i="details"></h3><button class="btn ghost small pbtn" type="button" data-i="print"></button></header><div class="det"><svg class="sv" id="det-b" role="img"></svg><svg class="sv" id="det-t" role="img"></svg></div></article>
       <article class="card span"><header><h3 data-i="folded"></h3><span class="qty" id="fold-cap"></span><button class="btn ghost small pbtn" type="button" data-i="print"></button></header><svg class="sv" id="fold-v" role="img"></svg>
         <p class="cap" id="fold-note"></p></article>
       <article class="card span"><header><h3 data-i="force"></h3><span class="qty" id="force-cap"></span><button class="btn ghost small pbtn" type="button" data-i="print"></button></header>
